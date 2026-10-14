@@ -11,7 +11,8 @@ Python standard library only: no dependencies.
 - `scanner.py` checks Gmail over IMAP every 60 seconds, searching All Mail so filtered or archived
   emails still count. Each check searches from the previous successful one, so downtime never loses
   emails. The very first run backfills `BACKFILL_DAYS` (default 2).
-- Once an email has been added it is marked as read and given the Gmail label `bandcamp_parsed`.
+- Once an email has been added it is marked as read, given the Gmail label `bandcamp_parsed`, and
+  archived out of the inbox.
   Emails that couldn't be parsed are left unread so you notice them.
 - It fetches each linked release page and reads Bandcamp's embedded release data: album/track ID (for
   the player), release date, pre-order status, tracks, tags, and physical packages (vinyl, CD, cassette,
@@ -60,6 +61,7 @@ Environment variables (or keys in an optional `config.json` beside `scanner.py`)
 | `BACKFILL_DAYS`         | 2                  | How far back the very first run looks                          |
 | `MARK_READ`             | true               | Mark added emails as read                                      |
 | `GMAIL_LABEL`           | bandcamp_parsed    | Label for added emails (empty to skip)                         |
+| `ARCHIVE`               | true               | Archive added emails once they've been labelled                |
 | `NOTIFY`                | true               | Send notifications for new releases                            |
 | `GOTIFY_URL`            |                    | Gotify server, e.g. `http://gotify:24045`                      |
 | `GOTIFY_TOKEN`          |                    | Gotify application token                                       |

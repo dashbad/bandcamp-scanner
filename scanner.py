@@ -51,6 +51,7 @@ DEFAULT_CONFIG = {
     "notify": True,
     "mark_read": True,
     "gmail_label": "bandcamp_parsed",
+    "archive": True,
     "public_url": "",
     "gotify_url": "",
     "gotify_token": "",
@@ -67,6 +68,7 @@ ENV_SETTINGS = {
     "NOTIFY": ("notify", bool),
     "MARK_READ": ("mark_read", bool),
     "GMAIL_LABEL": ("gmail_label", str),
+    "ARCHIVE": ("archive", bool),
     "PUBLIC_URL": ("public_url", str),
     "GOTIFY_URL": ("gotify_url", str),
     "GOTIFY_TOKEN": ("gotify_token", str),
@@ -132,6 +134,7 @@ CREATE TABLE IF NOT EXISTS emails (
     uid         INTEGER,
     release_id  INTEGER,
     marked      INTEGER DEFAULT 0,
+    archived    INTEGER DEFAULT 0,
     PRIMARY KEY (uidvalidity, uid)
 );
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -164,6 +167,8 @@ def init_db():
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(emails)")}
         if "marked" not in cols:
             conn.execute("ALTER TABLE emails ADD COLUMN marked INTEGER DEFAULT 0")
+        if "archived" not in cols:
+            conn.execute("ALTER TABLE emails ADD COLUMN archived INTEGER DEFAULT 0")
 
 
 def get_meta(key, default=None):
@@ -513,7 +518,7 @@ class GmailWatcher:
                 if line and b"\\All" in line:
                     mailbox = '"%s"' % line.decode().rsplit(' "/" ', 1)[-1].strip('"')
                     break
-            mark = self.cfg.get("mark_read") or self.cfg.get("gmail_label")
+            mark = self.cfg.get("mark_read") or self.cfg.get("gmail_label") or self.cfg.get("archive")
             imap.select(mailbox, readonly=not mark)
             uidvalidity = int((imap.response("UIDVALIDITY")[1] or [b"0"])[0])
             typ, data = imap.uid("SEARCH", "X-GM-RAW", '"%s"' % query)
@@ -539,6 +544,8 @@ class GmailWatcher:
                                  (uidvalidity, uid, release_id))
             if mark:
                 self.mark_processed(imap, uidvalidity)
+            if self.cfg.get("archive"):
+                self.archive_processed(imap, uidvalidity)
         finally:
             try:
                 imap.logout()
@@ -584,6 +591,21 @@ class GmailWatcher:
                     conn.executemany("UPDATE emails SET marked=1 WHERE uidvalidity=? AND uid=?",
                                      [(uidvalidity, u) for u in chunk])
         log.info("marked %d email(s) read / labelled %s", len(uids), label)
+
+    def archive_processed(self, imap, uidvalidity):
+        """Archive (remove from Inbox) emails that have been labelled. Gmail's "archive" is just
+        dropping the \\Inbox label; the email stays in All Mail under the bandcamp_parsed label."""
+        with _db_lock, db() as conn:
+            uids = [r["uid"] for r in conn.execute(
+                "SELECT uid FROM emails WHERE uidvalidity=? AND marked=1 AND archived=0", (uidvalidity,))]
+        for i in range(0, len(uids), 100):
+            chunk = uids[i:i + 100]
+            if imap.uid("STORE", ",".join(map(str, chunk)), "-X-GM-LABELS", "(\\Inbox)")[0] == "OK":
+                with _db_lock, db() as conn:
+                    conn.executemany("UPDATE emails SET archived=1 WHERE uidvalidity=? AND uid=?",
+                                     [(uidvalidity, u) for u in chunk])
+        if uids:
+            log.info("archived %d email(s)", len(uids))
 
     def run(self):
         while True:
