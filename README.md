@@ -34,7 +34,7 @@ Python standard library only: no dependencies.
 pop-ups for the site (icon at the right of Chrome's address bar). The page tells you when that happens.
 
 Keyboard: `j`/`k` move, `s` save, `d` dismiss, `o` open page, `z` undo.
-Filters: Vinyl, Merch, Upcoming, Out now; sort by email date or release date.
+Filters: Vinyl, Merch, Out now, Pre-order (not released yet); sort by email date or release date.
 
 ## Deploying with Docker
 

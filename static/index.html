@@ -144,8 +144,8 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px 20px 80px; }
   <input class="search" id="search" type="search" placeholder="Search artist, title, label, tag…" autocomplete="off">
   <button class="chip" data-filter="vinyl" aria-pressed="false">Vinyl</button>
   <button class="chip" data-filter="merch" aria-pressed="false">Merch</button>
-  <button class="chip" data-filter="upcoming" aria-pressed="false">Upcoming</button>
   <button class="chip" data-filter="out" aria-pressed="false">Out now</button>
+  <button class="chip" data-filter="preorder" aria-pressed="false">Pre-order</button>
   <select class="chip" id="sort" aria-label="Sort">
     <option value="received">Newest email</option>
     <option value="release-asc">Release date ↑</option>
@@ -195,6 +195,8 @@ function releaseBadge(r) {
   return `<span class="badge">Released ${esc(fmtDay(d))} · ${relDays(n)}</span>`;
 }
 const isUpcoming = (r) => { const d = parseDay(r.release_date); return d && d > today(); };
+// Not out yet. Goes by release date, because the stored pre-order flag isn't refreshed after release.
+const isPreorder = (r) => r.release_date ? isUpcoming(r) : !!r.is_preorder;
 const fmtPrice = (p, c) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: c }).format(p); } catch { return `${p} ${c}`; } };
 function fmtDuration(s) { if (!s) return ''; const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`; }
 
@@ -213,8 +215,8 @@ function visible() {
   let list = state.releases.filter(r => r.status === state.tab);
   if (state.filters.has('vinyl')) list = list.filter(r => r.has_vinyl);
   if (state.filters.has('merch')) list = list.filter(r => r.has_merch);
-  if (state.filters.has('upcoming')) list = list.filter(isUpcoming);
-  if (state.filters.has('out')) list = list.filter(r => r.release_date && !isUpcoming(r));
+  if (state.filters.has('preorder')) list = list.filter(isPreorder);
+  if (state.filters.has('out')) list = list.filter(r => r.release_date && !isPreorder(r));
   if (q) list = list.filter(r => [r.title, r.artist, r.label, r.sender, ...(r.tags || [])].join(' ').toLowerCase().includes(q));
   const rd = (r) => r.release_date || '9999';
   if (state.sort === 'release-asc') list.sort((a, b) => rd(a).localeCompare(rd(b)));
@@ -424,8 +426,8 @@ document.addEventListener('click', async (e) => {
   if (chip) {
     const f = chip.dataset.filter;
     state.filters.has(f) ? state.filters.delete(f) : state.filters.add(f);
-    if (f === 'upcoming' && state.filters.has('out')) { state.filters.delete('out'); $('[data-filter="out"]').setAttribute('aria-pressed', 'false'); }
-    if (f === 'out' && state.filters.has('upcoming')) { state.filters.delete('upcoming'); $('[data-filter="upcoming"]').setAttribute('aria-pressed', 'false'); }
+    if (f === 'preorder' && state.filters.has('out')) { state.filters.delete('out'); $('[data-filter="out"]').setAttribute('aria-pressed', 'false'); }
+    if (f === 'out' && state.filters.has('preorder')) { state.filters.delete('preorder'); $('[data-filter="preorder"]').setAttribute('aria-pressed', 'false'); }
     chip.setAttribute('aria-pressed', state.filters.has(f));
     state.focus = 0; render(); return;
   }
