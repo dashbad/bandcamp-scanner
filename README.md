@@ -18,7 +18,8 @@ Python standard library only: no dependencies.
   the player), release date, pre-order status, tracks, tags, and physical packages (vinyl, CD, cassette,
   or merch like T-shirts, with prices, ship dates and sold-out status).
 - Emails for the same release within 48 hours are merged into one card. A later email (e.g. release
-  day after a pre-order announcement) creates a new card marked "Seen before".
+  day after a pre-order announcement) creates a new card marked "Seen before", unless you dismissed
+  the pre-order with **✓ Listened · skip release**. You can switch that on or off later from Listened.
 - Upcoming releases are re-checked every 12 hours in case the date or formats change.
 - New releases send a notification through Gotify (or a macOS notification when run on a Mac).
 
@@ -33,7 +34,8 @@ Python standard library only: no dependencies.
 **Open all** opens tabs from your browser, which blocks all but one pop-up per click until you allow
 pop-ups for the site (icon at the right of Chrome's address bar). The page tells you when that happens.
 
-Keyboard: `j`/`k` move, `s` save, `d` dismiss, `o` open page, `z` undo.
+Keyboard: `j`/`k` move, `s` save, `d` dismiss, `D` dismiss a pre-order and skip its release, `o` open page,
+`z` undo.
 Filters: Vinyl, Merch, Out now, Pre-order (not released yet); sort by email date or release date.
 
 ## Deploying with Docker

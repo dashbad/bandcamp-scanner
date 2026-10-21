@@ -153,7 +153,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px 20px 80px; }
   </select>
   <button class="primary" id="openAll" hidden>Open all</button>
 </div>
-<p class="help"><kbd>j</kbd>/<kbd>k</kbd> move · <kbd>s</kbd> save · <kbd>d</kbd> dismiss · <kbd>o</kbd> open page · <kbd>z</kbd> undo</p>
+<p class="help"><kbd>j</kbd>/<kbd>k</kbd> move · <kbd>s</kbd> save · <kbd>d</kbd> dismiss · <kbd>D</kbd> dismiss pre-order &amp; skip release · <kbd>o</kbd> open page · <kbd>z</kbd> undo</p>
 
 <main id="list">
   <div id="banner"></div>
@@ -253,10 +253,13 @@ function cardHtml(r, i) {
       <button class="act" data-do="dismissed" title="Take it off the want list and file it under Listened">Remove</button>`;
   else if (r.status === 'new') actions = `
       <button class="act save" data-do="saved">★ Want <kbd>s</kbd></button>
-      <button class="act" data-do="dismissed">✓ Listened <kbd>d</kbd></button>`;
+      <button class="act" data-do="dismissed">✓ Listened <kbd>d</kbd></button>
+      ${isPreorder(r) ? `<button class="act" data-do="dismissed-skip" title="Mark as listened and don't show it again when the release-day email arrives">✓ Listened · skip release <kbd>D</kbd></button>` : ''}`;
   else actions = `
       <button class="act save" data-do="saved">★ Want</button>
-      <button class="act" data-do="new">Back to screening</button>`;
+      <button class="act" data-do="new">Back to screening</button>
+      ${r.skip_release ? `<button class="act" data-do="unskip" title="Show it again when the release-day email arrives">Show on release</button>`
+        : isPreorder(r) ? `<button class="act" data-do="skip" title="Don't show it again when the release-day email arrives">Skip release</button>` : ''}`;
   const player = r.item_id
     ? `<div class="player" data-src="${esc(playerSrc(r))}" style="height:${playerHeight(r)}px"><div class="ph" style="height:100%">Loading player…</div></div>`
     : `<div class="player"><div class="ph" style="height:160px">${r.scrape_error ? `Couldn't read the release page<br><small>${esc(r.scrape_error)}</small><br><button class="link-btn" data-do="rescrape">Retry</button>` : 'Fetching release details…'}</div></div>`;
@@ -276,6 +279,7 @@ function cardHtml(r, i) {
         ${merch.length ? `<span class="badge merch">◆ Merch: ${esc(merch.map(p => p.type_name || p.title).filter((v, i, a) => a.indexOf(v) === i).join(', '))}</span>` : ''}
         ${r.email_verb === 'announced' ? '<span class="badge">Announced</span>' : ''}
         ${earlierBadge(r)}
+        ${r.skip_release && r.status === 'dismissed' ? `<span class="badge" title="The release-day email will be filed into this card instead of showing up to screen">Won't reappear on release</span>` : ''}
       </div>
       ${formatsHtml(r)}
       ${r.email_blurb ? `<p class="blurb">“${esc(decode(r.email_blurb))}”</p>` : ''}
@@ -375,17 +379,20 @@ async function api(path, body) {
   return data;
 }
 
-async function setStatus(id, status) {
+async function setStatus(id, status, skip = false) {
   const r = state.releases.find(x => x.id === id);
   if (!r) return;
-  const prev = r.status;
+  const prev = r.status, prevSkip = !!r.skip_release;
   const card = document.querySelector(`.card[data-id="${id}"]`);
-  if (card) { card.classList.add('leaving'); await new Promise(res => setTimeout(res, 180)); }
+  if (card && status !== prev) { card.classList.add('leaving'); await new Promise(res => setTimeout(res, 180)); }
   r.status = status;
+  r.skip_release = status === 'dismissed' && skip ? 1 : 0;
   render();
-  const words = { saved: 'Added to want list', dismissed: 'Marked as listened', new: 'Moved back to screening' };
-  toast(`${words[status]} — ${r.title || ''}`, () => setStatus(id, prev));
-  try { await api(`/api/releases/${id}`, { status }); } catch (e) { r.status = prev; render(); toast(`Couldn't save: ${e.message}`); }
+  const words = { saved: 'Added to want list', dismissed: r.skip_release ? 'Marked as listened, release day will be skipped' : 'Marked as listened', new: 'Moved back to screening' };
+  const msg = status === prev && status === 'dismissed' ? (r.skip_release ? 'Release day will be skipped' : 'Will show again when released') : words[status];
+  toast(`${msg} — ${r.title || ''}`, () => setStatus(id, prev, prevSkip));
+  try { await api(`/api/releases/${id}`, { status, skip_release: !!r.skip_release }); }
+  catch (e) { r.status = prev; r.skip_release = prevSkip ? 1 : 0; render(); toast(`Couldn't save: ${e.message}`); }
 }
 
 async function load() {
@@ -435,7 +442,11 @@ document.addEventListener('click', async (e) => {
   if (btn) {
     const id = Number(btn.closest('.card').dataset.id);
     if (btn.dataset.do === 'rescrape') { btn.textContent = 'Retrying…'; try { await api('/api/rescrape', { id }); await load(); } catch (err) { toast(err.message); } return; }
-    setStatus(id, btn.dataset.do); return;
+    const act = btn.dataset.do;
+    if (act === 'dismissed-skip') setStatus(id, 'dismissed', true);
+    else if (act === 'skip' || act === 'unskip') setStatus(id, 'dismissed', act === 'skip');
+    else setStatus(id, act);
+    return;
   }
   const card = e.target.closest('.card');
   if (card) { const i = visible().findIndex(r => r.id === Number(card.dataset.id)); if (i >= 0 && i !== state.focus) { state.focus = i; document.querySelectorAll('.card').forEach((c, j) => c.classList.toggle('focus', j === i)); } }
@@ -468,6 +479,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'k') moveTo(state.focus - 1);
   else if (e.key === 's' && cur) setStatus(cur.id, cur.status === 'saved' ? 'new' : 'saved');
   else if ((e.key === 'd' || e.key === 'x') && cur && cur.status === 'new') setStatus(cur.id, 'dismissed');
+  else if (e.key === 'D' && cur && cur.status === 'new' && isPreorder(cur)) setStatus(cur.id, 'dismissed', true);
   else if (e.key === 'o' && cur) window.open(cur.url, '_blank', 'noopener');
   else if (e.key === 'z' && lastUndo) { const u = lastUndo; lastUndo = null; $('#toast').classList.remove('show'); u(); }
   else return;

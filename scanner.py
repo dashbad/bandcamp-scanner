@@ -124,6 +124,7 @@ CREATE TABLE IF NOT EXISTS releases (
     has_merch       INTEGER DEFAULT 0,
     status          TEXT DEFAULT 'new',
     status_changed  TEXT,
+    skip_release    INTEGER DEFAULT 0,
     scraped_at      TEXT,
     scrape_error    TEXT,
     scrape_attempts INTEGER DEFAULT 0,
@@ -161,9 +162,12 @@ def init_db():
         if ddl and "UNIQUE" in ddl["sql"]:
             conn.execute("ALTER TABLE releases RENAME TO releases_old")
             conn.executescript(SCHEMA)
-            conn.execute("INSERT INTO releases SELECT * FROM releases_old")
+            old_cols = ",".join(r["name"] for r in conn.execute("PRAGMA table_info(releases_old)"))
+            conn.execute("INSERT INTO releases (%s) SELECT %s FROM releases_old" % (old_cols, old_cols))
             conn.execute("DROP TABLE releases_old")
         conn.executescript(SCHEMA)
+        if "skip_release" not in {r["name"] for r in conn.execute("PRAGMA table_info(releases)")}:
+            conn.execute("ALTER TABLE releases ADD COLUMN skip_release INTEGER DEFAULT 0")
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(emails)")}
         if "marked" not in cols:
             conn.execute("ALTER TABLE emails ADD COLUMN marked INTEGER DEFAULT 0")
@@ -421,7 +425,8 @@ def upsert_release(info, gmail_link=None):
     """Insert a release announced by an email; returns (release_id, is_new).
 
     An email for a release already on file within MERGE_WINDOW_HOURS is merged into that card;
-    otherwise (e.g. the release-day email after a pre-order announcement) a new card is created."""
+    otherwise (e.g. the release-day email after a pre-order announcement) a new card is created,
+    unless an earlier card for it was marked skip_release, in which case it's merged into that one."""
     received = info.get("received") or now_iso()
     with _db_lock, db() as conn:
         row = conn.execute(
@@ -430,6 +435,13 @@ def upsert_release(info, gmail_link=None):
                ORDER BY email_received DESC LIMIT 1""",
             (info["url"], received, MERGE_WINDOW_HOURS),
         ).fetchone()
+        if not row:
+            row = conn.execute(
+                "SELECT id, sender FROM releases WHERE url=? AND skip_release=1 ORDER BY email_received DESC LIMIT 1",
+                (info["url"],),
+            ).fetchone()
+            if row:
+                log.info("not re-adding %s: marked to skip its release", info["url"])
         if row:
             # Same release announced again (e.g. by both label and artist): note the extra sender.
             senders = [s.strip() for s in (row["sender"] or "").split(" + ") if s.strip()]
@@ -699,11 +711,20 @@ class Handler(BaseHTTPRequestHandler):
         body = self._body()
         m = re.fullmatch(r"/api/releases/(\d+)", path)
         if m:
+            # Body: {"status": ...} and/or {"skip_release": bool}. skip_release only applies to
+            # releases marked listened, so moving a release anywhere else clears it.
+            rid = int(m.group(1))
             status = body.get("status")
-            if status not in ("new", "saved", "dismissed"):
+            if status is not None and status not in ("new", "saved", "dismissed"):
                 return self._json({"error": "bad status"}, 400)
             with _db_lock, db() as conn:
-                conn.execute("UPDATE releases SET status=?, status_changed=? WHERE id=?", (status, now_iso(), int(m.group(1))))
+                if status:
+                    conn.execute("UPDATE releases SET status=?, status_changed=? WHERE id=?", (status, now_iso(), rid))
+                    if status != "dismissed":
+                        conn.execute("UPDATE releases SET skip_release=0 WHERE id=?", (rid,))
+                if "skip_release" in body:
+                    conn.execute("UPDATE releases SET skip_release=? WHERE id=? AND status='dismissed'",
+                                 (1 if body["skip_release"] else 0, rid))
             bump_version()
             return self._json({"ok": True})
         if path == "/api/check-now":
