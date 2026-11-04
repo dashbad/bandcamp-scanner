@@ -146,6 +146,23 @@ CREATE INDEX IF NOT EXISTS releases_url ON releases(url);
 # the artist both announcing it); a later email, such as release day after a pre-order, gets a new card.
 MERGE_WINDOW_HOURS = 48
 
+# Network calls that hang forever would silently stop the checker (the web page keeps working),
+# so every connection has a timeout and a watchdog restarts the process if the loop stops beating.
+IMAP_TIMEOUT_SECONDS = 60
+STALL_SECONDS = 20 * 60
+_heartbeat = time.monotonic()
+
+
+def beat():
+    global _heartbeat
+    _heartbeat = time.monotonic()
+
+
+def stalled_for(poll_seconds):
+    """Seconds the checker loop is overdue, or 0 if it's healthy."""
+    overdue = time.monotonic() - _heartbeat - poll_seconds - STALL_SECONDS
+    return max(0, overdue)
+
 _db_lock = threading.RLock()
 
 
@@ -415,6 +432,7 @@ def scrape_pending(max_items=50):
                 conn.execute("UPDATE releases SET scrape_error=?, scrape_attempts=scrape_attempts+1 WHERE id=?",
                              (str(exc)[:300], row["id"]))
         changed = True
+        beat()
         time.sleep(1.0)  # be polite to bandcamp
     if changed:
         bump_version()
@@ -520,7 +538,7 @@ class GmailWatcher:
         query = 'from:noreply@bandcamp.com subject:(new release from) %s' % window
 
         new_ids = []
-        imap = imaplib.IMAP4_SSL("imap.gmail.com")
+        imap = imaplib.IMAP4_SSL("imap.gmail.com", timeout=IMAP_TIMEOUT_SECONDS)
         try:
             imap.login(address, password)
             # Search "All Mail" (named differently in some locales) so archived/filtered emails count too.
@@ -621,6 +639,7 @@ class GmailWatcher:
 
     def run(self):
         while True:
+            beat()
             try:
                 self.check_once()
             except Exception as exc:
@@ -631,6 +650,7 @@ class GmailWatcher:
             except Exception:
                 log.exception("scrape pass failed")
             set_meta("status", json.dumps(self.status))
+            beat()
             self.wake.wait(self.cfg["poll_seconds"])
             self.wake.clear()
 
@@ -695,7 +715,9 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
         elif path == "/healthz":
-            self._json({"ok": True, "gmail": self.watcher.status.get("state")})
+            stalled = stalled_for(self.cfg["poll_seconds"])
+            self._json({"ok": not stalled, "gmail": self.watcher.status.get("state"),
+                        "last_check": self.watcher.status.get("last_check")}, 503 if stalled else 200)
         elif path == "/api/status":
             self._json({"version": int(get_meta("version", "0")), **self.watcher.status})
         elif path == "/api/releases":
@@ -745,6 +767,17 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"error": "not found"}, 404)
 
 
+def watchdog(poll_seconds):
+    """Exit if the checker loop is stuck, so Docker (restart: unless-stopped) starts a fresh one."""
+    while True:
+        time.sleep(60)
+        if stalled_for(poll_seconds):
+            log.error("Gmail checker made no progress for over %d minutes; exiting so it restarts",
+                      STALL_SECONDS // 60)
+            logging.shutdown()
+            os._exit(1)
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     cfg = load_config()
@@ -753,6 +786,7 @@ def main():
     Handler.watcher = watcher
     Handler.cfg = cfg
     threading.Thread(target=watcher.run, daemon=True).start()
+    threading.Thread(target=watchdog, args=(cfg["poll_seconds"],), daemon=True).start()
     server = ThreadingHTTPServer((cfg["host"], cfg["port"]), Handler)
     log.info("Bandcamp Release Scanner on http://%s:%d", cfg["host"], cfg["port"])
     try:
