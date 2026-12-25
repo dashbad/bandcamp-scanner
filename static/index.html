@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bandcamp Release Scanner</title>
+<title>Releases</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M8 24 16 8h8l-8 16z' fill='%231da0c3'/></svg>">
 <style>
 :root {
@@ -12,7 +12,7 @@
   --accent: #1a8fb0; --accent-ink: #ffffff;
   --vinyl: #b3261e; --vinyl-bg: #fbe9e7; --merch: #7a4bc2; --merch-bg: #f1eafb;
   --future: #9a5b00; --future-bg: #fff3dc; --now: #2e7d4f; --now-bg: #e5f4ea;
-  --saved: #c98a00; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
+  --saved: #c98a00; --quiet: #8a6a3f; --quiet-bg: #f3ecdf; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
   --player-bg: ffffff; --player-link: 1a8fb0;
 }
 @media (prefers-color-scheme: dark) {
@@ -22,7 +22,7 @@
     --accent: #4cc0e0; --accent-ink: #0b1a1f;
     --vinyl: #ff8a80; --vinyl-bg: #3a1c1a; --merch: #c6a6ff; --merch-bg: #2a2140;
     --future: #ffc266; --future-bg: #3a2a10; --now: #7fd6a0; --now-bg: #16301f;
-    --saved: #ffcc4d; --shadow: none;
+    --saved: #ffcc4d; --quiet: #c9a26b; --quiet-bg: #2b241a; --shadow: none;
     --player-bg: 1c1c1b; --player-link: 4cc0e0;
   }
 }
@@ -51,6 +51,11 @@ h1 svg { flex: none; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--now); }
 .dot.err { background: var(--vinyl); }
 .dot.wait { background: var(--faint); }
+.site { display: flex; gap: 2px; flex-wrap: wrap; }
+.site[hidden] { display: none; }
+.site a { color: var(--muted); font-size: 13px; padding: 4px 9px; border-radius: 6px; }
+.site a:hover { background: var(--surface); text-decoration: none; }
+.site a[aria-current] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
 .link-btn { background: none; border: 0; padding: 0; color: var(--accent); font-size: 12px; }
 
 .tabs { display: flex; gap: 2px; margin-top: 12px; overflow-x: auto; }
@@ -80,6 +85,12 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px 20px 80px; }
   padding: 16px; margin: 12px 0; box-shadow: var(--shadow);
   transition: opacity .25s, transform .25s, border-color .15s;
 }
+/* A sender whose releases never get bought: a sandy tint and a stripe, so it can be noted in passing. */
+.card.quiet { background: var(--quiet-bg); box-shadow: inset 4px 0 0 var(--quiet); }
+.card.quiet.focus { box-shadow: inset 4px 0 0 var(--quiet), 0 0 0 1px var(--accent); }
+.badge.quiet { background: transparent; color: var(--quiet); border-color: var(--quiet); }
+.history { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.history b { color: var(--text); font-weight: 600; }
 .card.focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .card.leaving { opacity: 0; transform: translateX(24px); }
 .head { display: flex; gap: 14px; }
@@ -133,7 +144,8 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px 20px 80px; }
 <header>
   <div class="bar">
     <div class="top">
-      <h1><svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 25 15 7h11l-9 18z" fill="var(--accent)"/></svg>Bandcamp Release Scanner</h1>
+      <h1><svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 25 15 7h11l-9 18z" fill="var(--accent)"/></svg>Releases</h1>
+      <nav class="site" id="site" aria-label="Pages" hidden><a href="/releases" aria-current="page">Releases</a><a href="/">Inbox</a><a href="/stats">Library stats</a><a href="/mixes">Mixes</a></nav>
       <div class="sync"><span class="dot wait" id="dot"></span><span id="syncText">Connecting…</span> · <button class="link-btn" id="checkNow">Check now</button></div>
     </div>
     <div class="tabs" role="tablist" id="tabs"></div>
@@ -147,6 +159,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px 20px 80px; }
   <button class="chip" data-filter="out" aria-pressed="false">Out now</button>
   <button class="chip" data-filter="preorder" aria-pressed="false">Pre-order</button>
   <select class="chip" id="sort" aria-label="Sort">
+    <option value="likely">Likely buys first</option>
     <option value="received">Newest email</option>
     <option value="release-asc">Release date ↑</option>
     <option value="release-desc">Release date ↓</option>
@@ -163,12 +176,13 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px 20px 80px; }
 <div class="toast" id="toast"><span id="toastText"></span><button id="undo">Undo</button></div>
 
 <script>
+const BASE = location.pathname.startsWith('/releases') ? '/releases' : '';  // shares a domain with RB Flow
 const TABS = [
   { id: 'new', label: 'To screen' },
   { id: 'saved', label: 'Want list' },
   { id: 'dismissed', label: 'Listened' },
 ];
-const state = { releases: [], version: -1, tab: 'new', filters: new Set(), q: '', sort: 'received', focus: 0, status: {} };
+const state = { releases: [], version: -1, tab: 'new', filters: new Set(), q: '', sort: 'likely', focus: 0, status: {}, rank: new Map() };
 try { const s = JSON.parse(localStorage.getItem('bcs-ui') || '{}'); if (TABS.some(t => t.id === s.tab)) state.tab = s.tab; if (s.sort) state.sort = s.sort; } catch {}
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -221,8 +235,50 @@ function visible() {
   const rd = (r) => r.release_date || '9999';
   if (state.sort === 'release-asc') list.sort((a, b) => rd(a).localeCompare(rd(b)));
   else if (state.sort === 'release-desc') list.sort((a, b) => rd(b).localeCompare(rd(a)));
-  else list.sort((a, b) => (b.email_received || '').localeCompare(a.email_received || ''));
+  else {
+    const newest = (a, b) => (b.email_received || '').localeCompare(a.email_received || '');
+    list.sort(state.sort === 'likely' ? (a, b) => rank(b) - rank(a) || newest(a, b) : newest);
+  }
   return list;
+}
+
+// How likely a buy looks, from your purchases and library. Kept as first seen until the page is reloaded:
+// a card that moved while you listened would reload its player and stop the music.
+function rank(r) {
+  if (!state.rank.has(r.id) && r.history && r.scraped_at) state.rank.set(r.id, r.history.score);
+  return state.rank.get(r.id) ?? 0;
+}
+
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const fmtMonth = (t) => new Date(t * 1000).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+function boughtBadge(r) {
+  const b = r.history?.bought;
+  if (!b) return '';
+  const when = b.at ? ` · ${fmtMonth(b.at)}` : '';
+  return b.whole ? `<span class="badge now">✓ Bought${when}</span>`
+    : `<span class="badge now" title="${esc(b.tracks.join('\n'))}">✓ Bought ${count(b.tracks.length, 'track')} from it${when}</span>`;
+}
+function quietBadge(r) {
+  if (!r.history?.quiet) return '';
+  const s = r.history.senders[0];
+  return `<span class="badge quiet" title="You've screened ${s.screened} releases from ${esc(s.name)} in the past year and bought none of them, or anything else from them in the last 6 months">${s.screened} screened, none bought</span>`;
+}
+function historyHtml(r) {
+  const h = r.history;
+  if (!h) return '';
+  const lines = h.senders.map(s => {
+    const parts = [];
+    if (s.purchases) parts.push(`<b>${count(s.purchases, 'purchase')}</b>${s.last ? `, last ${fmtMonth(s.last)}` : ''}`);
+    if (s.screened && !h.quiet) parts.push(`bought ${s.bought} of ${s.screened} screened`);
+    return parts.length ? `${esc(s.name)}: ${parts.join(' · ')}` : '';
+  });
+  const same = h.senders.some(s => s.name.toLowerCase() === (r.artist || '').toLowerCase());
+  const artist = [];
+  if (h.artist.purchases && !same) artist.push(`<b>${count(h.artist.purchases, 'purchase')}</b>`);
+  if (h.artist.library) artist.push(`${count(h.artist.library, 'track')} in your library`);
+  if (artist.length) lines.push(`${esc(r.artist)}: ${artist.join(' · ')}`);
+  const shown = lines.filter(Boolean);
+  return shown.length ? `<div class="history">${shown.map(l => `<div>${l}</div>`).join('')}</div>` : '';
 }
 
 function earlierBadge(r) {
@@ -263,7 +319,7 @@ function cardHtml(r, i) {
   const player = r.item_id
     ? `<div class="player" data-src="${esc(playerSrc(r))}" style="height:${playerHeight(r)}px"><div class="ph" style="height:100%">Loading player…</div></div>`
     : `<div class="player"><div class="ph" style="height:160px">${r.scrape_error ? `Couldn't read the release page<br><small>${esc(r.scrape_error)}</small><br><button class="link-btn" data-do="rescrape">Retry</button>` : 'Fetching release details…'}</div></div>`;
-  return `<article class="card${i === state.focus ? ' focus' : ''}" data-id="${r.id}">
+  return `<article class="card${r.history?.quiet ? ' quiet' : ''}${i === state.focus ? ' focus' : ''}" data-id="${r.id}">
     <div>
       <div class="head">
         <a href="${esc(r.url)}" target="_blank" rel="noopener"><img class="art" src="${esc(r.art_url || '')}" alt="" loading="lazy"></a>
@@ -274,6 +330,8 @@ function cardHtml(r, i) {
         </div>
       </div>
       <div class="badges">
+        ${boughtBadge(r)}
+        ${quietBadge(r)}
         ${releaseBadge(r)}
         ${r.has_vinyl ? `<span class="badge vinyl">● Vinyl${vinylN > 1 ? ` ×${vinylN}` : ''}</span>` : ''}
         ${merch.length ? `<span class="badge merch">◆ Merch: ${esc(merch.map(p => p.type_name || p.title).filter((v, i, a) => a.indexOf(v) === i).join(', '))}</span>` : ''}
@@ -281,6 +339,7 @@ function cardHtml(r, i) {
         ${earlierBadge(r)}
         ${r.skip_release && r.status === 'dismissed' ? `<span class="badge" title="The release-day email will be filed into this card instead of showing up to screen">Won't reappear on release</span>` : ''}
       </div>
+      ${historyHtml(r)}
       ${formatsHtml(r)}
       ${r.email_blurb ? `<p class="blurb">“${esc(decode(r.email_blurb))}”</p>` : ''}
       ${r.tags?.length ? `<div class="tags">${r.tags.slice(0, 8).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
@@ -312,7 +371,7 @@ function render() {
   openAll.hidden = state.tab !== 'saved';
   openAll.disabled = !counts.saved;
   openAll.textContent = `Open all ${counts.saved || ''}`.trim();
-  document.title = counts.new ? `(${counts.new}) Bandcamp Release Scanner` : 'Bandcamp Release Scanner';
+  document.title = counts.new ? `(${counts.new}) Releases` : 'Releases';
 
   let banner = '';
   if (state.status.state === 'needs_setup') banner = `<div class="banner"><strong>Gmail isn't connected yet.</strong> Set <code>GMAIL_ADDRESS</code> and <code>GMAIL_APP_PASSWORD</code> for the scanner.</div>`;
@@ -355,6 +414,7 @@ function reconcileCards(list) {
     }
     el._html = html;
     el.classList.toggle('focus', i === state.focus);
+    el.classList.toggle('quiet', !!r.history?.quiet);
     el.classList.remove('leaving');
     prev = el;
   });
@@ -373,7 +433,7 @@ function toast(text, undo) {
 }
 
 async function api(path, body) {
-  const res = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(BASE + path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || res.statusText);
   return data;
@@ -486,6 +546,7 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 
+$('#site').hidden = !BASE;
 load();
 setInterval(poll, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });

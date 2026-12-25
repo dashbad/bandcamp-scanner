@@ -32,11 +32,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+import history
+
 ROOT = Path(__file__).resolve().parent
 DB_PATH = Path(os.environ.get("BCS_DB", ROOT / "releases.db"))
 CONFIG_PATH = ROOT / "config.json"
 STATIC_DIR = ROOT / "static"
 KEYCHAIN_SERVICE = "bandcamp-scanner"
+BASE_PATH = "/releases"  # where the page lives when it shares a domain with RB Flow (music.dashbad.com/releases)
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/128.0 Safari/537.36"
@@ -56,6 +59,7 @@ DEFAULT_CONFIG = {
     "gotify_url": "",
     "gotify_token": "",
     "gotify_priority": 5,
+    "rbflow_url": "",
 }
 
 # Environment variable -> (config key, type)
@@ -70,6 +74,7 @@ ENV_SETTINGS = {
     "GMAIL_LABEL": ("gmail_label", str),
     "ARCHIVE": ("archive", bool),
     "PUBLIC_URL": ("public_url", str),
+    "RBFLOW_URL": ("rbflow_url", str),
     "GOTIFY_URL": ("gotify_url", str),
     "GOTIFY_TOKEN": ("gotify_token", str),
     "GOTIFY_PRIORITY": ("gotify_priority", int),
@@ -655,9 +660,48 @@ class GmailWatcher:
             self.wake.clear()
 
 
+# --------------------------------------------------------------- buying history
+
+class HistoryWatcher:
+    """Fetches purchases and library counts from RB Flow. The last good copy is kept, so the cards still
+    show it while RB Flow is down; without one the page simply has no history."""
+    EVERY = 10 * 60
+
+    def __init__(self, url):
+        self.url = (url or "").rstrip("/")
+        self._text = get_meta("purchases") if self.url else None
+        self.payload = json.loads(self._text) if self._text else None
+
+    def check_once(self):
+        with urllib.request.urlopen(self.url + "/api/bandcamp/purchases", timeout=30) as resp:
+            payload = json.load(resp)
+        if not payload.get("complete"):   # RB Flow hasn't read the whole collection yet: counts would mislead
+            return False
+        text = json.dumps(payload, sort_keys=True)
+        if text == self._text:
+            return False
+        self._text, self.payload = text, payload
+        set_meta("purchases", text)
+        bump_version()
+        log.info("buying history: %d purchases", len(payload["purchases"]))
+        return True
+
+    def run(self):
+        failing = False
+        while True:
+            try:
+                self.check_once()
+                failing = False
+            except Exception as exc:
+                if not failing:
+                    log.warning("buying history unavailable: %s", exc)
+                failing = True
+            time.sleep(60 if failing or not self.payload else self.EVERY)
+
+
 # ------------------------------------------------------------------------ http
 
-def release_rows(status=None):
+def release_rows(purchases=None):
     with _db_lock, db() as conn:
         rows = conn.execute("SELECT * FROM releases ORDER BY email_received DESC").fetchall()
     out = []
@@ -672,12 +716,21 @@ def release_rows(status=None):
     for d in out:
         d["earlier"] = [{"id": e["id"], "received": e["email_received"], "verb": e["email_verb"], "status": e["status"]}
                         for e in by_url[d["url"]] if e["email_received"] < d["email_received"]]
+    history.annotate(out, purchases)
     return out
 
 
 class Handler(BaseHTTPRequestHandler):
     watcher = None
+    history = None
     cfg = None
+
+    def _path(self):
+        """Request path without the prefix the page has on a shared domain."""
+        path = urlsplit(self.path).path
+        if path == BASE_PATH or path.startswith(BASE_PATH + "/"):
+            path = path[len(BASE_PATH):] or "/"
+        return path
 
     def log_message(self, fmt, *args):
         pass
@@ -705,7 +758,7 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def do_GET(self):
-        path = urlsplit(self.path).path
+        path = self._path()
         if path in ("/", "/index.html"):
             body = (STATIC_DIR / "index.html").read_bytes()
             self.send_response(200)
@@ -722,14 +775,14 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"version": int(get_meta("version", "0")), **self.watcher.status})
         elif path == "/api/releases":
             self._json({"version": int(get_meta("version", "0")), "status": self.watcher.status,
-                        "releases": release_rows()})
+                        "releases": release_rows(self.history.payload)})
         else:
             self._json({"error": "not found"}, 404)
 
     def do_POST(self):
         if not self._local_only():
             return
-        path = urlsplit(self.path).path
+        path = self._path()
         body = self._body()
         m = re.fullmatch(r"/api/releases/(\d+)", path)
         if m:
@@ -785,6 +838,9 @@ def main():
     watcher = GmailWatcher(cfg)
     Handler.watcher = watcher
     Handler.cfg = cfg
+    Handler.history = HistoryWatcher(cfg["rbflow_url"])
+    if Handler.history.url:
+        threading.Thread(target=Handler.history.run, daemon=True).start()
     threading.Thread(target=watcher.run, daemon=True).start()
     threading.Thread(target=watchdog, args=(cfg["poll_seconds"],), daemon=True).start()
     server = ThreadingHTTPServer((cfg["host"], cfg["port"]), Handler)

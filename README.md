@@ -4,6 +4,9 @@ Screens new Bandcamp releases from your Gmail. Every "New release from …" emai
 `noreply@bandcamp.com` becomes a card with the Bandcamp player, the real release date
 (pre-orders and future dates called out), and any vinyl or merch highlighted.
 
+It is the Releases page of [music.dashbad.com](https://music.dashbad.com/releases), beside RB Flow's pages, but stays its own
+service: it holds the Gmail password, and keeps collecting emails whatever happens to RB Flow.
+
 Python standard library only: no dependencies.
 
 ## How it works
@@ -34,13 +37,30 @@ Python standard library only: no dependencies.
 **Open all** opens tabs from your browser, which blocks all but one pop-up per click until you allow
 pop-ups for the site (icon at the right of Chrome's address bar). The page tells you when that happens.
 
+### Buying history
+
+With `RBFLOW_URL` set, the scanner reads your Bandcamp purchases and library counts from RB Flow every 10
+minutes (`history.py`) and keeps the last copy, so it carries on if RB Flow is down. Purchases are matched by
+Bandcamp's own IDs, so a single track bought from an EP counts, then by title and artist.
+
+- **✓ Bought** marks a release you own, or own tracks from.
+- Each card shows your purchases from the sender and artist, how many of the sender's screened releases you
+  bought, and the artist's tracks in your library.
+- **Likely buys first** (the default order) puts senders and artists you buy from, recently above all, at the
+  top. The order is fixed until you reload the page, because moving a card would stop its player.
+- **Shaded cards** come from senders you might unfollow: 5 or more releases screened in the past year, none
+  bought, and no other purchase from them in 6 months. They go to the bottom. The limits are at the top of
+  `history.py`.
+
+Tests: `python3 -m unittest`
+
 Keyboard: `j`/`k` move, `s` save, `d` dismiss, `D` dismiss a pre-order and skip its release, `o` open page,
 `z` undo.
-Filters: Vinyl, Merch, Out now, Pre-order (not released yet); sort by email date or release date.
+Filters: Vinyl, Merch, Out now, Pre-order (not released yet); sort by likely buys, email date or release date.
 
 ## Deploying with Docker
 
-The image serves on port 8765 and keeps its SQLite database in `/data`. See
+The image serves on port 8765, at `/` and at `/releases`, and keeps its SQLite database in `/data`. See
 [`docker-compose.example.yml`](docker-compose.example.yml) for a Traefik service with forward auth.
 Put the code in a checkout that the compose `build:` points at, then:
 
@@ -65,6 +85,7 @@ Environment variables (or keys in an optional `config.json` beside `scanner.py`)
 | `GMAIL_LABEL`           | bandcamp_parsed    | Label for added emails (empty to skip)                         |
 | `ARCHIVE`               | true               | Archive added emails once they've been labelled                |
 | `NOTIFY`                | true               | Send notifications for new releases                            |
+| `RBFLOW_URL`            |                    | RB Flow server for buying history, e.g. `http://rbflow:8765`   |
 | `GOTIFY_URL`            |                    | Gotify server, e.g. `http://gotify:24045`                      |
 | `GOTIFY_TOKEN`          |                    | Gotify application token                                       |
 | `GOTIFY_PRIORITY`       | 5                  | Gotify message priority                                        |

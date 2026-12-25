@@ -11,7 +11,8 @@ services:
       - GMAIL_ADDRESS=${BANDCAMP_GMAIL_ADDRESS}
       - GMAIL_APP_PASSWORD=${BANDCAMP_GMAIL_APP_PASSWORD}
       - BACKFILL_DAYS=2
-      - PUBLIC_URL=https://bandcamp.dashbad.com
+      - PUBLIC_URL=https://music.dashbad.com/releases
+      - RBFLOW_URL=http://rbflow:8765
       - GOTIFY_URL=http://gotify:24045
       - GOTIFY_TOKEN=${BANDCAMP_GOTIFY_TOKEN}
     volumes:
@@ -21,7 +22,8 @@ services:
       - traefik
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.bandcamp.rule=Host(`bandcamp.dashbad.com`)"
+      - "traefik.http.routers.bandcamp.rule=Host(`music.dashbad.com`) && (Path(`/releases`) || PathPrefix(`/releases/`))"
       - "traefik.http.routers.bandcamp.entrypoints=websecure"
+      - "traefik.http.routers.bandcamp.tls=true"
       - "traefik.http.services.bandcamp.loadbalancer.server.port=8765"
       - "traefik.http.routers.bandcamp.middlewares=google-auth@file"

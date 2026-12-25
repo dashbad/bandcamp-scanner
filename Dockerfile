@@ -2,7 +2,7 @@ FROM python:3.14-slim
 
 # Standard library only: no dependencies to install.
 WORKDIR /app
-COPY scanner.py ./
+COPY scanner.py history.py ./
 COPY static ./static
 
 ENV PYTHONUNBUFFERED=1 \
