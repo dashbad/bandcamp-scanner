@@ -7,6 +7,9 @@ Screens new Bandcamp releases from your Gmail. Every "New release from …" emai
 It is the Releases page of [music.dashbad.com](https://music.dashbad.com/releases), beside RB Flow's pages, but stays its own
 service: it holds the Gmail password, and keeps collecting emails whatever happens to RB Flow.
 
+The page takes its style from RB Flow (`/static/app.css` and `/static/app.js` on the same address), so on its own it
+works but looks bare.
+
 Python standard library only: no dependencies.
 
 ## How it works

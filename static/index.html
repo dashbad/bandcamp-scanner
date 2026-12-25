@@ -4,177 +4,146 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Releases</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M8 24 16 8h8l-8 16z' fill='%231da0c3'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M8 24 16 8h8l-8 16z' fill='%23f4f4f2'/></svg>">
+<!-- The look, the menu and the cover glow are RB Flow's (web/app.css and app.js there), served on the same domain. -->
+<link rel="stylesheet" href="/static/app.css">
 <style>
-:root {
-  --bg: #f4f3ef; --surface: #ffffff; --surface-2: #f7f6f3; --line: #e3e1da;
-  --text: #1c1c1a; --muted: #6d6b64; --faint: #9a978e;
-  --accent: #1a8fb0; --accent-ink: #ffffff;
-  --vinyl: #b3261e; --vinyl-bg: #fbe9e7; --merch: #7a4bc2; --merch-bg: #f1eafb;
-  --future: #9a5b00; --future-bg: #fff3dc; --now: #2e7d4f; --now-bg: #e5f4ea;
-  --saved: #c98a00; --quiet: #8a6a3f; --quiet-bg: #f3ecdf; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
-  --player-bg: ffffff; --player-link: 1a8fb0;
+body { display: flex; flex-direction: column; height: 100vh; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
+.head { flex: none; }
+.pane { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff30 transparent; }
+
+/* the queue */
+.queue { border-right: 1px solid var(--line); padding: 14px 0 0; display: flex; flex-direction: column; }
+.queue > * { padding-left: var(--side); padding-right: var(--side); }
+.tabs { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.tab .n { font-size: 13px; color: var(--muted); }
+.search { width: 100%; }
+.sorts { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; padding-top: 8px; padding-bottom: 4px; }
+.sorts select { border-color: transparent; color: var(--soft); }
+.rows { flex: 1; padding: 0 !important; }
+.q { width: 100%; display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 14px; align-items: center; justify-content: stretch; text-align: left; white-space: normal;
+  border: 0; border-radius: 0; padding: 9px var(--side); content-visibility: auto; contain-intrinsic-size: auto 66px; }
+.q img, .q .noart { width: 48px; height: 48px; object-fit: cover; background: var(--lift); display: block; }
+.q b { display: block; font-weight: 500; } .q .sub { display: block; }
+.q .r { color: var(--muted); font-variant-numeric: tabular-nums; }
+.q[aria-current] { background: var(--lift-2); } .q[aria-current] .r { color: var(--ink); }
+/* a sender whose releases never get bought: faded, so it can be noted in passing */
+.q.quiet { opacity: .55; } .q.quiet img { filter: grayscale(1); } .q.quiet[aria-current], .q.quiet:hover { opacity: .8; }
+.help { font-size: 13px; color: var(--muted); padding-top: 14px; padding-bottom: 18px; margin: 0; border-top: 1px solid var(--line); }
+kbd { font: inherit; color: var(--ink); }
+
+/* the release */
+.show { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); align-content: start; min-height: 100%; }
+.show.none { display: block; }
+.detail { padding: 24px var(--side) 40px; min-width: 0; }
+.side { padding: 24px var(--side) 40px 0; min-width: 0; }
+.top { display: flex; gap: 16px; }
+.top img { display: none; }
+.title a { text-decoration: none; }
+.title.long { font-size: 34px; line-height: 1.06; letter-spacing: -.03em; }
+.by { margin-top: 10px; color: var(--soft); }
+.flags { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.flags .good { color: var(--ok); } .flags .warn { color: var(--warn); } .flags .ink { color: var(--ink); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 26px; }
+.actions .primary { padding: 0 26px; }
+.frames { position: relative; overflow: hidden; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+/* Players that aren't on show are hidden, never removed or moved: that would stop the music.
+   color-scheme: the player's own page is a light one, and would be painted on white otherwise.
+   The filter turns the darkest ground Bandcamp offers (#333) black, and the blend lets the glow through it. */
+.frames iframe { position: absolute; top: -2px; left: -2px; width: calc(100% + 4px); height: calc(100% + 4px); border: 0; visibility: hidden; color-scheme: light;
+  filter: contrast(1.67) brightness(1.45); mix-blend-mode: screen; }
+.frames iframe.on { visibility: visible; }
+.frames .ph { display: grid; place-items: center; height: 150px; color: var(--muted); font-size: 13px; text-align: center; }
+.blurb { margin: 24px 0 0; font-size: 18px; line-height: 1.4; letter-spacing: -.01em; max-width: 62ch; }
+.about { margin: 18px 0 0; color: var(--soft); max-width: 68ch; white-space: pre-line; overflow-wrap: anywhere; }
+.cover { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--lift); margin-bottom: 18px; }
+.formats { list-style: none; margin: 0; padding: 0; }
+.formats li { padding: 10px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; }
+.formats .k { grid-column: 1 / -1; color: var(--muted); font-size: 13px; } .formats .k.vinyl { color: var(--ink); }
+.formats .so { color: var(--bad); }
+.side .facts > div > :first-child { flex: 0 1 auto; } .side .facts > div > :last-child { flex: none; max-width: 66%; }
+.tags { padding: 12px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.back, .short { display: none; }
+
+.banner { border-bottom: 1px solid var(--line); color: var(--warn); padding: 12px var(--side); }
+.deck { flex: none; } .deck .now { flex: 1; min-width: 0; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 90px); background: #f4f4f2; color: #000; padding: 8px 8px 8px 20px; border-radius: 99px; display: flex; gap: 14px; align-items: center;
+  transition: transform .25s, visibility .25s; z-index: 30; width: max-content; max-width: calc(100vw - 32px); visibility: hidden; min-height: 48px; }
+.toast.show { transform: translate(-50%, 0); visibility: visible; }
+.toast span { padding-right: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; } .toast button { flex: none; }
+.toast button { color: #000; border-color: #0004; min-height: 32px; } .toast button:hover { background: #0001; border-color: #000; }
+
+@media (max-width: 1180px) {
+  .show { grid-template-columns: minmax(0, 1fr); } .side { padding: 0 var(--side) 40px; } .side .cover { display: none; }
+  .top img { display: block; width: 130px; height: 130px; object-fit: cover; flex: none; } .top { gap: 22px; }
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #131312; --surface: #1c1c1b; --surface-2: #232321; --line: #2f2f2c;
-    --text: #ecebe6; --muted: #a3a197; --faint: #75736b;
-    --accent: #4cc0e0; --accent-ink: #0b1a1f;
-    --vinyl: #ff8a80; --vinyl-bg: #3a1c1a; --merch: #c6a6ff; --merch-bg: #2a2140;
-    --future: #ffc266; --future-bg: #3a2a10; --now: #7fd6a0; --now-bg: #16301f;
-    --saved: #ffcc4d; --quiet: #c9a26b; --quiet-bg: #2b241a; --shadow: none;
-    --player-bg: 1c1c1b; --player-link: 4cc0e0;
-  }
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; }
-body {
-  background: var(--bg); color: var(--text);
-  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
-}
-button { font: inherit; color: inherit; cursor: pointer; }
-a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
-
-header {
-  position: sticky; top: 0; z-index: 10;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--line);
-}
-.bar { max-width: 1180px; margin: 0 auto; padding: 14px 20px 0; }
-.top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-h1 { font-size: 17px; margin: 0; letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; }
-h1 svg { flex: none; }
-.sync { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--now); }
-.dot.err { background: var(--vinyl); }
-.dot.wait { background: var(--faint); }
-.site { display: flex; gap: 2px; flex-wrap: wrap; }
-.site[hidden] { display: none; }
-.site a { color: var(--muted); font-size: 13px; padding: 4px 9px; border-radius: 6px; }
-.site a:hover { background: var(--surface); text-decoration: none; }
-.site a[aria-current] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
-.link-btn { background: none; border: 0; padding: 0; color: var(--accent); font-size: 12px; }
-
-.tabs { display: flex; gap: 2px; margin-top: 12px; overflow-x: auto; }
-.tab {
-  background: none; border: 0; padding: 8px 12px 10px; color: var(--muted);
-  border-bottom: 2px solid transparent; white-space: nowrap; font-weight: 500;
-}
-.tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
-.tab .n { font-size: 11px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 0 6px; margin-left: 4px; color: var(--muted); font-variant-numeric: tabular-nums; }
-
-.tools { max-width: 1180px; margin: 0 auto; padding: 14px 20px 4px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.search { flex: 1 1 220px; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
-.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 11px; font-size: 13px; color: var(--muted); }
-.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
-select.chip { appearance: none; padding-right: 11px; }
-.primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 7px 14px; font-weight: 600; }
-.primary:disabled { opacity: .4; cursor: default; }
-
-main { max-width: 1180px; margin: 0 auto; padding: 8px 20px 80px; }
-.banner { background: var(--future-bg); color: var(--future); border-radius: 10px; padding: 12px 14px; margin: 8px 0 12px; font-size: 13px; }
-.banner code { background: rgba(0,0,0,.06); padding: 1px 5px; border-radius: 4px; }
-.empty { text-align: center; color: var(--muted); padding: 80px 20px; }
-
-.card {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 20px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
-  padding: 16px; margin: 12px 0; box-shadow: var(--shadow);
-  transition: opacity .25s, transform .25s, border-color .15s;
-}
-/* A sender whose releases never get bought: a sandy tint and a stripe, so it can be noted in passing. */
-.card.quiet { background: var(--quiet-bg); box-shadow: inset 4px 0 0 var(--quiet); }
-.card.quiet.focus { box-shadow: inset 4px 0 0 var(--quiet), 0 0 0 1px var(--accent); }
-.badge.quiet { background: transparent; color: var(--quiet); border-color: var(--quiet); }
-.history { margin-top: 10px; font-size: 13px; color: var(--muted); }
-.history b { color: var(--text); font-weight: 600; }
-.card.focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.card.leaving { opacity: 0; transform: translateX(24px); }
-.head { display: flex; gap: 14px; }
-.art { width: 104px; height: 104px; border-radius: 8px; object-fit: cover; flex: none; background: var(--surface-2); }
-.titles { min-width: 0; }
-.title { font-size: 17px; font-weight: 650; line-height: 1.25; margin: 0 0 2px; letter-spacing: -.01em; }
-.artist { font-size: 14px; }
-.label { color: var(--muted); font-size: 13px; }
-.badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-.badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); }
-.badge.future { background: var(--future-bg); color: var(--future); border-color: transparent; }
-.badge.now { background: var(--now-bg); color: var(--now); border-color: transparent; }
-.badge.vinyl { background: var(--vinyl-bg); color: var(--vinyl); border-color: transparent; text-transform: uppercase; letter-spacing: .04em; }
-.badge.merch { background: var(--merch-bg); color: var(--merch); border-color: transparent; text-transform: uppercase; letter-spacing: .04em; }
-.formats { margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; }
-.formats li { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; border-top: 1px dashed var(--line); }
-.formats li:first-child { border-top: 0; }
-.formats .k { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; width: 58px; flex: none; color: var(--muted); }
-.formats .k.vinyl { color: var(--vinyl); } .formats .k.merch { color: var(--merch); }
-.formats .t { flex: 1; min-width: 0; }
-.formats .p { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.formats .so { color: var(--vinyl); font-size: 11px; font-weight: 600; }
-.blurb { margin: 12px 0 0; color: var(--muted); font-size: 13px; font-style: italic; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.tags { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px; }
-.tag { font-size: 11px; color: var(--muted); background: var(--surface-2); padding: 1px 7px; border-radius: 4px; }
-.meta { margin-top: 10px; font-size: 12px; color: var(--faint); }
-.actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-.act { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
-.act:hover { background: var(--surface-2); }
-.act.save.on { background: var(--saved); color: #1b1300; border-color: var(--saved); }
-.act kbd { font: 10px ui-monospace, Menlo, monospace; color: var(--faint); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
-.act.save.on kbd { color: inherit; border-color: rgba(0,0,0,.25); }
-.player { min-width: 0; }
-.player iframe { width: 100%; border: 0; border-radius: 8px; display: block; background: var(--surface-2); }
-.player .ph { border-radius: 8px; background: var(--surface-2); display: grid; place-items: center; color: var(--faint); font-size: 12px; text-align: center; padding: 10px; }
-
-.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(80px); background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 10px; font-size: 13px; display: flex; gap: 14px; align-items: center; transition: transform .2s; z-index: 20; max-width: calc(100vw - 32px); }
-.toast.show { transform: translateX(-50%) translateY(0); }
-.toast button { background: none; border: 0; color: var(--accent); font-weight: 700; padding: 0; }
-.help { font-size: 12px; color: var(--faint); max-width: 1180px; margin: 0 auto; padding: 0 20px; }
-.help kbd { font: 11px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; background: var(--surface); }
-
-@media (max-width: 820px) {
-  .card { grid-template-columns: 1fr; }
-  .art { width: 84px; height: 84px; }
-  .bar, .tools, main, .help { padding-left: 16px; padding-right: 16px; }
+/* phone: the queue, then one release at a time with its buttons under your thumb */
+@media (max-width: 760px) {
+  body { height: auto; min-height: 100vh; } main { display: block; } .pane { overflow: visible; }
+  .queue { border: 0; } .help { display: none; }
+  /* clipped, not display: none, which would give Bandcamp's player no width to lay itself out in */
+  .release { position: absolute; left: 0; right: 0; height: 0; visibility: hidden; } .pane.release { overflow: hidden; }
+  .open .release { position: static; height: auto; visibility: visible; } .open .queue { display: none; }
+  .short { display: inline; } .back { display: inline-flex; margin: 0 0 14px; }
+  .detail { padding-top: 10px; padding-bottom: 20px; }
+  .top { gap: 16px; } .top img { width: 104px; height: 104px; }
+  .title, .title.long { font-size: 26px; line-height: 1.08; letter-spacing: -.03em; }
+  .actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 16; margin: 0; padding: 10px var(--side) calc(10px + env(safe-area-inset-bottom)); background: #000000d9; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border-top: 1px solid var(--line); }
+  .actions > * { flex: 1 1 auto; min-height: 46px; } .actions { gap: 8px; } .actions > * { padding: 0 14px; }
+  .frames { margin-top: 22px; }
+  .open .release { padding-bottom: calc(var(--acts, 70px) + 20px); }
+  .open .deck { bottom: var(--acts, 70px); } .open .toast { bottom: calc(var(--acts, 70px) + 14px); }
+  .long { display: none; } .title.long { display: block; }
 }
 </style>
 </head>
 <body>
-<header>
-  <div class="bar">
-    <div class="top">
-      <h1><svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 25 15 7h11l-9 18z" fill="var(--accent)"/></svg>Releases</h1>
-      <nav class="site" id="site" aria-label="Pages" hidden><a href="/releases" aria-current="page">Releases</a><a href="/">Inbox</a><a href="/stats">Library stats</a><a href="/mixes">Mixes</a></nav>
-      <div class="sync"><span class="dot wait" id="dot"></span><span id="syncText">Connecting…</span> · <button class="link-btn" id="checkNow">Check now</button></div>
-    </div>
-    <div class="tabs" role="tablist" id="tabs"></div>
-  </div>
+<header class="head">
+  <nav class="site" id="site" aria-label="Pages" hidden><a href="/releases" aria-current="page">Releases</a><a href="/">Inbox</a><a href="/stats">Library</a><a href="/mixes">Mixes</a></nav>
+  <div class="right"><span class="dot wait" id="dot"></span><span id="syncText">Connecting…</span><button class="small" id="checkNow">Check now</button></div>
 </header>
+<div id="banner"></div>
 
-<div class="tools" id="tools">
-  <input class="search" id="search" type="search" placeholder="Search artist, title, label, tag…" autocomplete="off">
-  <button class="chip" data-filter="vinyl" aria-pressed="false">Vinyl</button>
-  <button class="chip" data-filter="merch" aria-pressed="false">Merch</button>
-  <button class="chip" data-filter="out" aria-pressed="false">Out now</button>
-  <button class="chip" data-filter="preorder" aria-pressed="false">Pre-order</button>
-  <select class="chip" id="sort" aria-label="Sort">
-    <option value="likely">Likely buys first</option>
-    <option value="received">Newest email</option>
-    <option value="release-asc">Release date ↑</option>
-    <option value="release-desc">Release date ↓</option>
-  </select>
-  <button class="primary" id="openAll" hidden>Open all</button>
-</div>
-<p class="help"><kbd>j</kbd>/<kbd>k</kbd> move · <kbd>s</kbd> save · <kbd>d</kbd> dismiss · <kbd>D</kbd> dismiss pre-order &amp; skip release · <kbd>o</kbd> open page · <kbd>z</kbd> undo</p>
-
-<main id="list">
-  <div id="banner"></div>
-  <div id="cards"></div>
-  <div id="emptyMsg"></div>
+<main>
+  <section class="pane queue" aria-label="Queue">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div><input class="search" id="search" type="search" aria-label="Search" placeholder="Search artist, title, label, tag" autocomplete="off"></div>
+    <div class="tabs">
+      <button class="tab" data-filter="vinyl" aria-pressed="false">Vinyl</button>
+      <button class="tab" data-filter="merch" aria-pressed="false">Merch</button>
+      <button class="tab" data-filter="out" aria-pressed="false">Out now</button>
+      <button class="tab" data-filter="preorder" aria-pressed="false">Pre-order</button>
+    </div>
+    <div class="sorts">
+      <select id="sort" aria-label="Sort">
+        <option value="likely">Likely buys first</option>
+        <option value="received">Newest email</option>
+        <option value="release-asc">Release date, earliest</option>
+        <option value="release-desc">Release date, latest</option>
+      </select>
+      <span title="How many things you have bought from the label or artist who sent the email">Bought from sender</span>
+    </div>
+    <div id="openAllBox" hidden><button class="small" id="openAll">Open all</button></div>
+    <div class="rows" id="rows"></div>
+    <p class="help"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>s</kbd> want · <kbd>d</kbd> listened · <kbd>D</kbd> listened, skip release day · <kbd>o</kbd> open · <kbd>z</kbd> undo</p>
+  </section>
+  <section class="pane release" id="release" aria-label="Release">
+    <div id="emptyMsg"></div>
+    <div class="show" id="show">
+      <div class="detail"><div id="intro"></div><div class="frames" id="frames"><div class="ph" id="ph" hidden></div></div><div id="words"></div></div>
+      <aside class="side" id="facts"></aside>
+    </div>
+  </section>
 </main>
-<div class="toast" id="toast"><span id="toastText"></span><button id="undo">Undo</button></div>
+<footer class="deck" id="deck" aria-label="Player" hidden>
+  <img id="deckArt" alt="">
+  <div class="now"><div class="ell" id="deckTitle"></div><div class="sub ell" id="deckArtist"></div></div>
+  <button id="deckGo" title="Show the release this player belongs to">Show</button><button id="deckStop">Stop</button>
+</footer>
+<div class="toast" id="toast" role="status"><span id="toastText"></span><button id="undo">Undo</button></div>
 
+<script src="/static/app.js"></script>
 <script>
 const BASE = location.pathname.startsWith('/releases') ? '/releases' : '';  // shares a domain with RB Flow
 const TABS = [
@@ -182,12 +151,13 @@ const TABS = [
   { id: 'saved', label: 'Want list' },
   { id: 'dismissed', label: 'Listened' },
 ];
-const state = { releases: [], version: -1, tab: 'new', filters: new Set(), q: '', sort: 'likely', focus: 0, status: {}, rank: new Map() };
+const state = { releases: [], version: -1, tab: 'new', filters: new Set(), q: '', sort: 'likely', sel: null, at: 0, playing: null, status: {}, rank: new Map() };
 try { const s = JSON.parse(localStorage.getItem('bcs-ui') || '{}'); if (TABS.some(t => t.id === s.tab)) state.tab = s.tab; if (s.sort) state.sort = s.sort; } catch {}
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const decode = (s) => { const t = document.createElement('textarea'); t.innerHTML = s ?? ''; return t.value; };
-const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+// Bandcamp's cover in another size: 7 is 150 px, 16 is 700 px
+const art = (r, size) => (r.art_url || '').replace(/_\d+\.jpg$/, `_${size}.jpg`);
 
 function saveUi() { try { localStorage.setItem('bcs-ui', JSON.stringify({ tab: state.tab, sort: state.sort })); } catch {} }
 
@@ -200,28 +170,27 @@ function relDays(n) {
   if (n === -1) return 'yesterday';
   return n > 0 ? `in ${n} days` : `${-n} days ago`;
 }
-function releaseBadge(r) {
+function releaseFact(r) {
   const d = parseDay(r.release_date);
-  if (!d) return r.scraped_at ? '' : `<span class="badge">Release date loading…</span>`;
+  if (!d) return r.scraped_at ? '' : fact('Out', 'loading…');
   const n = Math.round((d - today()) / 864e5);
-  if (n > 0) return `<span class="badge future">${r.is_preorder ? 'Pre-order · ' : ''}Out ${esc(fmtDay(d))} · ${relDays(n)}</span>`;
-  if (n >= -14) return `<span class="badge now">Out now · released ${esc(fmtDay(d))}</span>`;
-  return `<span class="badge">Released ${esc(fmtDay(d))} · ${relDays(n)}</span>`;
+  return fact(n > 0 ? (r.is_preorder ? 'Pre-order, out' : 'Out') : 'Released', `${esc(fmtDay(d))}<br><span class="sub">${relDays(n)}</span>`);
 }
+const fact = (k, v) => `<div><span>${k}</span><span>${v}</span></div>`;
 const isUpcoming = (r) => { const d = parseDay(r.release_date); return d && d > today(); };
 // Not out yet. Goes by release date, because the stored pre-order flag isn't refreshed after release.
 const isPreorder = (r) => r.release_date ? isUpcoming(r) : !!r.is_preorder;
 const fmtPrice = (p, c) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: c }).format(p); } catch { return `${p} ${c}`; } };
 function fmtDuration(s) { if (!s) return ''; const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`; }
 
+const single = (r) => r.item_type === 'track' || r.track_count === 1;
 function playerSrc(r) {
-  const bg = cssVar('--player-bg'), link = cssVar('--player-link');
-  return `https://bandcamp.com/EmbeddedPlayer/${r.item_type === 'track' ? 'track' : 'album'}=${r.item_id}/size=large/bgcol=${bg}/linkcol=${link}/artwork=none/tracklist=${r.item_type === 'track' ? 'false' : 'true'}/transparent=true/`;
+  return `https://bandcamp.com/EmbeddedPlayer/${r.item_type === 'track' ? 'track' : 'album'}=${r.item_id}/size=large/bgcol=333333/linkcol=f4f4f2/artwork=none/tracklist=${single(r) ? 'false' : 'true'}/transparent=true/`;
 }
 function playerHeight(r) {
-  if (r.item_type === 'track') return 120;
-  const n = Math.max(1, Math.min(r.track_count || 1, 9));
-  return 126 + n * 33;
+  if (single(r)) return 120;
+  const n = Math.max(1, Math.min(r.track_count || 1, 12));
+  return 144 + n * 33;
 }
 
 function visible() {
@@ -242,8 +211,8 @@ function visible() {
   return list;
 }
 
-// How likely a buy looks, from your purchases and library. Kept as first seen until the page is reloaded:
-// a card that moved while you listened would reload its player and stop the music.
+// How likely a buy looks, from your purchases and library. Kept as first seen until the page is reloaded,
+// so the queue doesn't reorder itself while you work through it.
 function rank(r) {
   if (!state.rank.has(r.id) && r.history && r.scraped_at) state.rank.set(r.id, r.history.score);
   return state.rank.get(r.id) ?? 0;
@@ -251,176 +220,179 @@ function rank(r) {
 
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const fmtMonth = (t) => new Date(t * 1000).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
-function boughtBadge(r) {
-  const b = r.history?.bought;
-  if (!b) return '';
-  const when = b.at ? ` · ${fmtMonth(b.at)}` : '';
-  return b.whole ? `<span class="badge now">✓ Bought${when}</span>`
-    : `<span class="badge now" title="${esc(b.tracks.join('\n'))}">✓ Bought ${count(b.tracks.length, 'track')} from it${when}</span>`;
+const bought = (r) => Math.max(0, ...(r.history?.senders || []).map(s => s.purchases));
+function flagsHtml(r) {
+  const out = [], b = r.history?.bought, e = r.earlier?.[0];
+  if (b) {
+    const when = b.at ? `, ${fmtMonth(b.at)}` : '';
+    out.push(b.whole ? `<span class="good">Bought${when}</span>` : `<span class="good" title="${esc(b.tracks.join('\n'))}">Bought ${count(b.tracks.length, 'track')} from it${when}</span>`);
+  }
+  if (r.history?.quiet) {
+    const s = r.history.senders[0];
+    out.push(`<span class="warn" title="You've screened ${s.screened} releases from ${esc(s.name)} in the past year and bought none of them, or anything else from them in the last 6 months">${s.screened} screened, none bought</span>`);
+  }
+  if (isPreorder(r)) out.push('<span class="ink">Pre-order</span>');
+  if (r.has_vinyl) { const n = r.packages?.filter(p => p.kind === 'vinyl').length || 0; out.push(`<span class="ink">Vinyl${n > 1 ? ` ×${n}` : ''}</span>`); }
+  const merch = r.packages?.filter(p => p.kind === 'merch') || [];
+  if (merch.length) out.push(`<span class="ink">Merch: ${esc(merch.map(p => p.type_name || p.title).filter((v, i, a) => a.indexOf(v) === i).join(', '))}</span>`);
+  if (r.email_verb === 'announced') out.push('<span>Announced</span>');
+  if (e) {
+    const what = { saved: 'you wanted it', dismissed: 'you marked it listened', new: 'still to screen' }[e.status] || '';
+    out.push(`<span title="An earlier email announced this release">Seen before, ${esc(new Date(e.received).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}${what ? `: ${what}` : ''}</span>`);
+  }
+  if (r.skip_release && r.status === 'dismissed') out.push(`<span title="The release-day email will be filed into this one instead of showing up to screen">Won't reappear on release</span>`);
+  return out.length ? `<div class="flags">${out.join('')}</div>` : '';
 }
-function quietBadge(r) {
-  if (!r.history?.quiet) return '';
-  const s = r.history.senders[0];
-  return `<span class="badge quiet" title="You've screened ${s.screened} releases from ${esc(s.name)} in the past year and bought none of them, or anything else from them in the last 6 months">${s.screened} screened, none bought</span>`;
-}
-function historyHtml(r) {
+function historyFacts(r) {
   const h = r.history;
   if (!h) return '';
-  const lines = h.senders.map(s => {
-    const parts = [];
-    if (s.purchases) parts.push(`<b>${count(s.purchases, 'purchase')}</b>${s.last ? `, last ${fmtMonth(s.last)}` : ''}`);
-    if (s.screened && !h.quiet) parts.push(`bought ${s.bought} of ${s.screened} screened`);
-    return parts.length ? `${esc(s.name)}: ${parts.join(' · ')}` : '';
-  });
+  const out = h.senders.map(s =>
+    (s.purchases ? fact(`Bought from ${esc(s.name)}`, `${s.purchases}${s.last ? `<br><span class="sub">last ${fmtMonth(s.last)}</span>` : ''}`) : '') +
+    (s.screened ? fact(`Screened from ${esc(s.name)}`, `${s.screened}<br><span class="sub">bought ${s.bought || 'none'}</span>`) : ''));
   const same = h.senders.some(s => s.name.toLowerCase() === (r.artist || '').toLowerCase());
-  const artist = [];
-  if (h.artist.purchases && !same) artist.push(`<b>${count(h.artist.purchases, 'purchase')}</b>`);
-  if (h.artist.library) artist.push(`${count(h.artist.library, 'track')} in your library`);
-  if (artist.length) lines.push(`${esc(r.artist)}: ${artist.join(' · ')}`);
-  const shown = lines.filter(Boolean);
-  return shown.length ? `<div class="history">${shown.map(l => `<div>${l}</div>`).join('')}</div>` : '';
-}
-
-function earlierBadge(r) {
-  const e = r.earlier?.[0];
-  if (!e) return '';
-  const what = { saved: 'you saved it', dismissed: 'you marked it listened', new: 'still to screen' }[e.status] || '';
-  return `<span class="badge" title="An earlier email announced this release">Seen before · ${esc(new Date(e.received).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}${what ? ` · ${what}` : ''}</span>`;
+  if (h.artist.purchases && !same) out.push(fact(`Bought by ${esc(r.artist)}`, h.artist.purchases));
+  if (h.artist.library) out.push(fact(`${esc(r.artist)} in your library`, count(h.artist.library, 'track')));
+  return out.join('');
 }
 function formatsHtml(r) {
   if (!r.packages?.length) return '';
   return `<ul class="formats">${r.packages.map(p => `
-    <li><span class="k ${p.kind}">${esc(p.kind)}</span>
-      <span class="t">${esc(p.title || p.type_name)}${p.ships && parseDay(p.ships) > today() ? ` <span style="color:var(--future)">· ships ${esc(fmtDay(parseDay(p.ships)))}</span>` : ''}</span>
-      ${p.sold_out ? '<span class="so">SOLD OUT</span>' : ''}
-      ${p.price != null ? `<span class="p">${esc(fmtPrice(p.price, p.currency))}</span>` : ''}
+    <li><span class="k ${p.kind}">${esc(p.kind[0].toUpperCase() + p.kind.slice(1))}${p.ships && parseDay(p.ships) > today() ? `, ships ${esc(fmtDay(parseDay(p.ships)))}` : ''}</span>
+      <span>${esc(p.title || p.type_name)}</span>
+      <span class="num">${p.sold_out ? '<span class="so">Sold out</span> ' : ''}${p.price != null ? esc(fmtPrice(p.price, p.currency)) : ''}</span>
     </li>`).join('')}</ul>`;
 }
 
-function cardHtml(r, i) {
-  const title = r.title || '(loading…)';
-  const byline = r.artist && r.artist !== r.label ? r.artist : (r.artist || '');
-  const received = r.email_received ? new Date(r.email_received) : null;
-  const saved = r.status === 'saved';
-  const vinylN = r.packages?.filter(p => p.kind === 'vinyl').length || 0;
-  const merch = r.packages?.filter(p => p.kind === 'merch') || [];
+function rowHtml(r) {
+  const notes = [esc(r.artist || r.sender || '')];
+  if (isUpcoming(r)) notes.push('out ' + esc(parseDay(r.release_date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })));
+  if (r.has_vinyl) notes.push('vinyl');
+  const n = bought(r), src = art(r, 7);
+  return `<button class="q${r.history?.quiet ? ' quiet' : ''}" data-id="${r.id}"${r.id === state.sel ? ' aria-current="true"' : ''}>
+    ${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : '<span class="noart"></span>'}
+    <span><b class="ell">${esc(r.title || '(loading…)')}</b><span class="sub ell">${notes.filter(Boolean).join(' · ')}</span></span>
+    <span class="r" title="${r.history?.bought ? 'You bought this' : `${n} bought from the sender`}">${r.history?.bought ? '✓' : r.history ? n : ''}</span></button>`;
+}
+function introHtml(r) {
+  const title = r.title || '(loading…)', label = r.label || r.sender || '';
   let actions;
   if (r.status === 'saved') actions = `
-      <button class="act" data-do="dismissed" title="Take it off the want list and file it under Listened">Remove</button>`;
+      <button data-do="dismissed" title="Take it off the want list and file it under Listened">Remove from want list</button>`;
   else if (r.status === 'new') actions = `
-      <button class="act save" data-do="saved">★ Want <kbd>s</kbd></button>
-      <button class="act" data-do="dismissed">✓ Listened <kbd>d</kbd></button>
-      ${isPreorder(r) ? `<button class="act" data-do="dismissed-skip" title="Mark as listened and don't show it again when the release-day email arrives">✓ Listened · skip release <kbd>D</kbd></button>` : ''}`;
+      <button class="primary" data-do="saved">Want</button>
+      <button data-do="dismissed">Listened</button>
+      ${isPreorder(r) ? `<button data-do="dismissed-skip" title="Mark as listened and don't show it again when the release-day email arrives"><span>Listened<span class="long">, skip release day</span><span class="short"> + skip</span></span></button>` : ''}`;
   else actions = `
-      <button class="act save" data-do="saved">★ Want</button>
-      <button class="act" data-do="new">Back to screening</button>
-      ${r.skip_release ? `<button class="act" data-do="unskip" title="Show it again when the release-day email arrives">Show on release</button>`
-        : isPreorder(r) ? `<button class="act" data-do="skip" title="Don't show it again when the release-day email arrives">Skip release</button>` : ''}`;
-  const player = r.item_id
-    ? `<div class="player" data-src="${esc(playerSrc(r))}" style="height:${playerHeight(r)}px"><div class="ph" style="height:100%">Loading player…</div></div>`
-    : `<div class="player"><div class="ph" style="height:160px">${r.scrape_error ? `Couldn't read the release page<br><small>${esc(r.scrape_error)}</small><br><button class="link-btn" data-do="rescrape">Retry</button>` : 'Fetching release details…'}</div></div>`;
-  return `<article class="card${r.history?.quiet ? ' quiet' : ''}${i === state.focus ? ' focus' : ''}" data-id="${r.id}">
-    <div>
-      <div class="head">
-        <a href="${esc(r.url)}" target="_blank" rel="noopener"><img class="art" src="${esc(r.art_url || '')}" alt="" loading="lazy"></a>
-        <div class="titles">
-          <p class="title"><a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(title)}</a></p>
-          ${byline ? `<div class="artist">${esc(byline)}</div>` : ''}
-          <div class="label">${esc((r.label || r.sender || '') === byline ? 'Self-released' : (r.label || r.sender || ''))}${r.track_count ? ` · ${r.track_count} track${r.track_count > 1 ? 's' : ''}` : ''}${r.duration ? ` · ${fmtDuration(r.duration)}` : ''}</div>
-        </div>
-      </div>
-      <div class="badges">
-        ${boughtBadge(r)}
-        ${quietBadge(r)}
-        ${releaseBadge(r)}
-        ${r.has_vinyl ? `<span class="badge vinyl">● Vinyl${vinylN > 1 ? ` ×${vinylN}` : ''}</span>` : ''}
-        ${merch.length ? `<span class="badge merch">◆ Merch: ${esc(merch.map(p => p.type_name || p.title).filter((v, i, a) => a.indexOf(v) === i).join(', '))}</span>` : ''}
-        ${r.email_verb === 'announced' ? '<span class="badge">Announced</span>' : ''}
-        ${earlierBadge(r)}
-        ${r.skip_release && r.status === 'dismissed' ? `<span class="badge" title="The release-day email will be filed into this card instead of showing up to screen">Won't reappear on release</span>` : ''}
-      </div>
-      ${historyHtml(r)}
-      ${formatsHtml(r)}
-      ${r.email_blurb ? `<p class="blurb">“${esc(decode(r.email_blurb))}”</p>` : ''}
-      ${r.tags?.length ? `<div class="tags">${r.tags.slice(0, 8).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
-      <div class="meta">Email from ${esc(r.sender || 'Bandcamp')}${received ? ` · ${esc(received.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}` : ''}${r.gmail_link ? ` · <a href="${esc(r.gmail_link)}" target="_blank" rel="noopener">view email</a>` : ''}</div>
-      <div class="actions">${actions}
-        <a class="act" href="${esc(r.url)}" target="_blank" rel="noopener">Open ↗ <kbd>o</kbd></a>
-      </div>
-    </div>
-    ${player}
-  </article>`;
+      <button class="primary" data-do="saved">Want</button>
+      <button data-do="new">Back to screening</button>
+      ${r.skip_release ? `<button data-do="unskip" title="Show it again when the release-day email arrives">Show on release day</button>`
+        : isPreorder(r) ? `<button data-do="skip" title="Don't show it again when the release-day email arrives">Skip release day</button>` : ''}`;
+  const link = `href="${esc(r.url)}" target="_blank" rel="noopener"`;
+  return `<button class="small back" id="back">Back to the list</button>
+    <div class="top">${r.art_url ? `<img src="${esc(art(r, 16))}" alt="">` : ''}<div>
+      <h1 class="title${title.length > 34 ? ' long' : ''}"><a ${link}>${esc(title)}</a></h1>
+      <div class="by">${esc(r.artist || '')}${label && label !== r.artist ? ` on ${esc(label)}` : r.artist ? ', self-released' : ''}</div>
+      ${flagsHtml(r)}
+    </div></div>
+    <div class="actions">${actions}<a class="btn" ${link}><span>Open<span class="long"> on Bandcamp</span></span></a></div>`;
+}
+function wordsHtml(r) {
+  return (r.email_blurb ? `<p class="blurb">${esc(decode(r.email_blurb))}</p>` : '') +
+    (r.about ? `<p class="about">${esc(decode(r.about).replace(/\r/g, ''))}</p>` : '');
+}
+function factsHtml(r) {
+  const received = r.email_received ? new Date(r.email_received) : null;
+  return `${r.art_url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener"><img class="cover" src="${esc(art(r, 16))}" alt="Cover of ${esc(r.title)}"></a>` : ''}
+    <div class="facts">${releaseFact(r)}
+    ${r.track_count ? fact('Length', `${count(r.track_count, 'track')}${r.duration ? `<br><span class="sub">${fmtDuration(r.duration)}</span>` : ''}`) : ''}
+    ${historyFacts(r)}
+    ${fact('Email', `${esc(r.sender || 'Bandcamp')}<br><span class="sub">${received ? esc(received.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) : ''}${r.gmail_link ? ` · <a href="${esc(r.gmail_link)}" target="_blank" rel="noopener">view email</a>` : ''}</span>`)}</div>
+    ${formatsHtml(r)}
+    ${r.tags?.length ? `<div class="tags">${r.tags.slice(0, 8).map(esc).join(', ')}</div>` : ''}`;
 }
 
-const io = new IntersectionObserver((entries) => {
-  for (const e of entries) {
-    if (!e.isIntersecting) continue;
-    const el = e.target;
-    io.unobserve(el);
-    el.innerHTML = `<iframe src="${el.dataset.src}" style="height:100%" loading="lazy" seamless title="Bandcamp player"></iframe>`;
+// ---- players. Bandcamp's own player, one per release, in a box that is never redrawn. The one you last
+// used stays loaded when you move on, so the music carries on; the next release's is loaded ahead of time.
+const find = (id) => state.releases.find(r => r.id === id);
+const frameOf = (id) => $(`#frames iframe[data-id="${id}"]`);
+function ensureFrame(r) {
+  if (!r?.item_id || frameOf(r.id)) return;
+  const f = document.createElement('iframe');
+  f.dataset.id = r.id; f.title = `Bandcamp player: ${r.title}`; f.src = playerSrc(r);
+  $('#frames').append(f);
+}
+function showPlayers(r, next) {
+  ensureFrame(r); ensureFrame(next);
+  const keep = new Set([r?.id, next?.id, state.playing].map(String));
+  for (const f of document.querySelectorAll('#frames iframe')) {
+    if (!keep.has(f.dataset.id)) f.remove();
+    else { const on = f.dataset.id === String(r?.id); f.classList.toggle('on', on); f.tabIndex = on ? 0 : -1; f.setAttribute('aria-hidden', !on); }
   }
-}, { rootMargin: '800px 0px' });
+  const ph = $('#ph');
+  ph.hidden = !r || !!r.item_id;
+  if (r && !r.item_id) setHtml(ph, r.scrape_error ? `<div>Couldn't read the release page<br>${esc(r.scrape_error)}<br><br><button class="small" data-do="rescrape">Retry</button></div>` : 'Fetching release details…');
+  $('#frames').style.height = r?.item_id ? playerHeight(r) + 'px' : '';
+  const p = state.playing !== null && (state.playing !== r?.id || (isPhone() && !isOpen())) ? find(state.playing) : null;
+  $('#deck').hidden = !p;
+  if (p) { $('#deckArt').src = art(p, 7); $('#deckTitle').textContent = p.title; $('#deckArtist').textContent = `${p.artist || ''} · player left open`; }
+}
+function stopPlaying() { if (state.playing === null) return; frameOf(state.playing)?.remove(); state.playing = null; }
+// A click inside the player can only be noticed by it taking the focus. Handing the focus back keeps the
+// keyboard shortcuts working while the music plays, and starting one release stops the one before.
+setInterval(() => {
+  const f = document.activeElement;
+  if (f?.tagName !== 'IFRAME') return;
+  const id = Number(f.dataset.id);
+  if (id !== state.playing) { stopPlaying(); state.playing = id; }
+  f.blur(); window.focus();
+}, 500);
 
-// Keep existing iframes across re-renders so a playing track isn't interrupted.
 function render() {
   const list = visible();
-  state.focus = Math.min(state.focus, Math.max(0, list.length - 1));
-  const counts = Object.fromEntries(TABS.map(t => [t.id, state.releases.filter(r => r.status === t.id).length]));
-  $('#tabs').innerHTML = TABS.map(t => `<button class="tab" role="tab" aria-selected="${t.id === state.tab}" data-tab="${t.id}">${t.label}<span class="n">${counts[t.id]}</span></button>`).join('');
-  const openAll = $('#openAll');
-  openAll.hidden = state.tab !== 'saved';
-  openAll.disabled = !counts.saved;
-  openAll.textContent = `Open all ${counts.saved || ''}`.trim();
+  let i = list.findIndex(r => r.id === state.sel);
+  if (i < 0) i = Math.min(state.at, list.length - 1);   // it left this list: take the one that moved into its place
+  state.at = Math.max(0, i);
+  const r = list[i] || null;
+  const changed = state.sel !== (r?.id ?? null);
+  state.sel = r?.id ?? null;
+  const counts = Object.fromEntries(TABS.map(t => [t.id, state.releases.filter(x => x.status === t.id).length]));
+  setHtml($('#tabs'), TABS.map(t => `<button class="tab" role="tab" aria-selected="${t.id === state.tab}" data-tab="${t.id}">${t.label} <span class="n">${counts[t.id].toLocaleString()}</span></button>`).join(''));
+  $('#openAllBox').hidden = state.tab !== 'saved' || !counts.saved;
+  $('#openAll').textContent = `Open all ${counts.saved} on Bandcamp`;
   document.title = counts.new ? `(${counts.new}) Releases` : 'Releases';
 
   let banner = '';
-  if (state.status.state === 'needs_setup') banner = `<div class="banner"><strong>Gmail isn't connected yet.</strong> Set <code>GMAIL_ADDRESS</code> and <code>GMAIL_APP_PASSWORD</code> for the scanner.</div>`;
-  else if (state.status.state === 'error') banner = `<div class="banner"><strong>Gmail check failed:</strong> ${esc(state.status.error)}</div>`;
+  if (state.status.state === 'needs_setup') banner = `<div class="banner">Gmail isn't connected yet. Set GMAIL_ADDRESS and GMAIL_APP_PASSWORD for the scanner.</div>`;
+  else if (state.status.state === 'error') banner = `<div class="banner">Gmail check failed: ${esc(state.status.error)}</div>`;
   setHtml($('#banner'), banner);
 
-  const msg = { new: 'All caught up — nothing left to screen.', saved: 'Your want list is empty. Press ★ Want on a release to add it.', dismissed: 'Nothing marked as listened yet.' }[state.tab];
-  setHtml($('#emptyMsg'), list.length ? '' : `<div class="empty" style="padding-bottom:0">${state.version < 0 ? 'Loading…' : msg}</div>`);
-  reconcileCards(list);
+  const filtered = state.q || state.filters.size;
+  const msg = filtered ? ['No matches', 'Nothing in this list fits the search and filters.'] : { new: ['All caught up', 'Nothing left to screen.'], saved: ['Nothing wanted', 'Press Want on a release to add it here.'], dismissed: ['Nothing yet', 'Releases you mark as listened end up here.'] }[state.tab];
+  setHtml($('#emptyMsg'), r ? '' : `<div class="empty">${state.version < 0 ? 'Loading…' : `<b>${msg[0]}</b>${msg[1]}`}</div>`);
+  setHtml($('#rows'), list.map(rowHtml).join('') || `<p class="sub" style="padding:14px var(--side)">${state.version < 0 ? '' : msg[0]}</p>`);
+  $('#show').hidden = !r;
+  if (!r) closeRelease();
+  if (r) { setHtml($('#intro'), introHtml(r)); setHtml($('#words'), wordsHtml(r)); setHtml($('#facts'), factsHtml(r)); }
+  showPlayers(r, list[i + 1]);
+  if (typeof setGlow === 'function') setGlow(r ? art(r, 16) : '');
+  if (r && isPhone()) document.body.style.setProperty('--acts', $('.actions').offsetHeight + 'px');
+  if (changed && r) {
+    if (isPhone()) { if (isOpen()) scrollTo(0, 0); }
+    else { $('#release').scrollTop = 0; $(`.q[data-id="${r.id}"]`)?.scrollIntoView({ block: 'nearest' }); }
+  }
 }
-
+function select(id) { state.sel = id; render(); }
 function setHtml(el, html) { if (el._html !== html) { el.innerHTML = html; el._html = html; } }
 
-// Update the card list in place. Moving or re-creating an iframe reloads it (and stops playback),
-// so existing cards are never moved or rebuilt: only their text is refreshed, and cards are
-// inserted/removed around them. A full rebuild happens only when the order itself changes (sort/tab).
-function reconcileCards(list) {
-  const box = $('#cards');
-  const wanted = list.map(r => String(r.id));
-  const wantedSet = new Set(wanted);
-  let existing = new Map([...box.children].map(c => [c.dataset.id, c]));
-  const keptOrder = [...box.children].map(c => c.dataset.id).filter(id => wantedSet.has(id));
-  if (keptOrder.join() !== wanted.filter(id => existing.has(id)).join()) { box.innerHTML = ''; existing = new Map(); }
-  for (const [id, el] of existing) if (!wantedSet.has(id)) { el.remove(); existing.delete(id); }
-
-  let prev = null;
-  list.forEach((r, i) => {
-    const html = cardHtml(r, -1);
-    let el = existing.get(String(r.id));
-    if (!el) {
-      el = fromHtml(html);
-      prev ? prev.after(el) : box.prepend(el);
-      observePlayer(el);
-    } else if (el._html !== html) {
-      const fresh = fromHtml(html);
-      el.replaceChild(fresh.firstElementChild, el.firstElementChild);
-      const oldP = el.querySelector('.player'), newP = fresh.querySelector('.player');
-      const keep = oldP.dataset.src && oldP.dataset.src === newP.dataset.src;
-      if (!keep) { oldP.replaceWith(newP); observePlayer(el); }
-    }
-    el._html = html;
-    el.classList.toggle('focus', i === state.focus);
-    el.classList.toggle('quiet', !!r.history?.quiet);
-    el.classList.remove('leaving');
-    prev = el;
-  });
+const isPhone = () => matchMedia('(max-width: 760px)').matches, isOpen = () => document.body.classList.contains('open');
+// On a phone a release opens over the queue, and the browser's back button returns to it.
+function openRelease() {
+  if (!isPhone() || isOpen()) return;
+  document.body._y = scrollY; document.body.classList.add('open'); history.pushState({ open: true }, ''); scrollTo(0, 0); render();
 }
-function fromHtml(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); const el = t.content.firstElementChild; el._html = html; return el; }
-function observePlayer(card) { const p = card.querySelector('.player[data-src]'); if (p && !p.querySelector('iframe')) io.observe(p); }
+function closeRelease() { if (isOpen()) { document.body.classList.remove('open'); scrollTo(0, document.body._y || 0); render(); } }
+addEventListener('popstate', closeRelease);
+addEventListener('resize', () => { if (state.version >= 0) render(); });
 
 let toastTimer, lastUndo = null;
 function toast(text, undo) {
@@ -443,14 +415,13 @@ async function setStatus(id, status, skip = false) {
   const r = state.releases.find(x => x.id === id);
   if (!r) return;
   const prev = r.status, prevSkip = !!r.skip_release;
-  const card = document.querySelector(`.card[data-id="${id}"]`);
-  if (card && status !== prev) { card.classList.add('leaving'); await new Promise(res => setTimeout(res, 180)); }
+  if (status === 'dismissed' && state.playing === id) stopPlaying();   // wanting one lets it play on
   r.status = status;
   r.skip_release = status === 'dismissed' && skip ? 1 : 0;
   render();
   const words = { saved: 'Added to want list', dismissed: r.skip_release ? 'Marked as listened, release day will be skipped' : 'Marked as listened', new: 'Moved back to screening' };
   const msg = status === prev && status === 'dismissed' ? (r.skip_release ? 'Release day will be skipped' : 'Will show again when released') : words[status];
-  toast(`${msg} — ${r.title || ''}`, () => setStatus(id, prev, prevSkip));
+  toast(`${msg}: ${r.title || ''}`, () => { if (prev === state.tab) state.sel = id; setStatus(id, prev, prevSkip); });
   try { await api(`/api/releases/${id}`, { status, skip_release: !!r.skip_release }); }
   catch (e) { r.status = prev; r.skip_release = prevSkip ? 1 : 0; render(); toast(`Couldn't save: ${e.message}`); }
 }
@@ -467,7 +438,7 @@ async function load() {
 }
 function updateSync() {
   const s = state.status;
-  $('#dot').className = 'dot ' + (s.state === 'ok' ? '' : s.state === 'error' || s.state === 'needs_setup' ? 'err' : 'wait');
+  $('#dot').className = 'dot ' + (s.state === 'ok' ? 'ok' : s.state === 'error' || s.state === 'needs_setup' ? 'err' : 'wait');
   const t = s.last_check ? new Date(s.last_check).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : null;
   $('#syncText').textContent = s.state === 'needs_setup' ? 'Gmail not connected' : s.state === 'error' ? 'Gmail error' : t ? `Checked Gmail ${t}` : 'Checking Gmail…';
 }
@@ -486,9 +457,16 @@ async function poll() {
 }
 
 // ---- events
+function first() { state.sel = null; state.at = 0; $('.queue').scrollTop = 0; }
+$('#deckGo').addEventListener('click', () => {
+  const r = find(state.playing); if (!r) return;
+  if (!visible().some(x => x.id === r.id)) { state.tab = r.status; state.q = $('#search').value = ''; state.filters.clear(); document.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', 'false')); saveUi(); }
+  select(r.id); openRelease();
+});
+$('#deckStop').addEventListener('click', () => { stopPlaying(); render(); });
 document.addEventListener('click', async (e) => {
   const tab = e.target.closest('[data-tab]');
-  if (tab) { state.tab = tab.dataset.tab; state.focus = 0; saveUi(); render(); window.scrollTo({ top: 0 }); return; }
+  if (tab) { state.tab = tab.dataset.tab; first(); saveUi(); render(); return; }
   const chip = e.target.closest('[data-filter]');
   if (chip) {
     const f = chip.dataset.filter;
@@ -496,11 +474,11 @@ document.addEventListener('click', async (e) => {
     if (f === 'preorder' && state.filters.has('out')) { state.filters.delete('out'); $('[data-filter="out"]').setAttribute('aria-pressed', 'false'); }
     if (f === 'out' && state.filters.has('preorder')) { state.filters.delete('preorder'); $('[data-filter="preorder"]').setAttribute('aria-pressed', 'false'); }
     chip.setAttribute('aria-pressed', state.filters.has(f));
-    state.focus = 0; render(); return;
+    first(); render(); return;
   }
   const btn = e.target.closest('[data-do]');
   if (btn) {
-    const id = Number(btn.closest('.card').dataset.id);
+    const id = state.sel;
     if (btn.dataset.do === 'rescrape') { btn.textContent = 'Retrying…'; try { await api('/api/rescrape', { id }); await load(); } catch (err) { toast(err.message); } return; }
     const act = btn.dataset.do;
     if (act === 'dismissed-skip') setStatus(id, 'dismissed', true);
@@ -508,8 +486,9 @@ document.addEventListener('click', async (e) => {
     else setStatus(id, act);
     return;
   }
-  const card = e.target.closest('.card');
-  if (card) { const i = visible().findIndex(r => r.id === Number(card.dataset.id)); if (i >= 0 && i !== state.focus) { state.focus = i; document.querySelectorAll('.card').forEach((c, j) => c.classList.toggle('focus', j === i)); } }
+  const row = e.target.closest('.q');
+  if (row) { select(Number(row.dataset.id)); openRelease(); return; }
+  if (e.target.closest('#back')) return history.back();
 });
 $('#undo').addEventListener('click', () => { const u = lastUndo; lastUndo = null; $('#toast').classList.remove('show'); u && u(); });
 // Opens the pages from this browser. Browsers allow one pop-up per click by default, so after the
@@ -523,20 +502,16 @@ $('#openAll').addEventListener('click', () => {
   else toast(`Opened ${opened} release page${opened === 1 ? '' : 's'}`);
 });
 $('#checkNow').addEventListener('click', async () => { $('#syncText').textContent = 'Checking Gmail…'; await api('/api/check-now', {}); setTimeout(poll, 4000); });
-$('#search').addEventListener('input', (e) => { state.q = e.target.value; state.focus = 0; render(); });
+$('#search').addEventListener('input', (e) => { state.q = e.target.value; first(); render(); });
 $('#sort').value = state.sort;
-$('#sort').addEventListener('change', (e) => { state.sort = e.target.value; saveUi(); render(); });
+$('#sort').addEventListener('change', (e) => { state.sort = e.target.value; first(); saveUi(); render(); });
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input, select, textarea')) return;
   const list = visible();
-  const cur = list[state.focus];
-  const moveTo = (i) => {
-    state.focus = Math.max(0, Math.min(list.length - 1, i));
-    document.querySelectorAll('.card').forEach((c, j) => c.classList.toggle('focus', j === state.focus));
-    document.querySelectorAll('.card')[state.focus]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  };
-  if (e.key === 'j') moveTo(state.focus + 1);
-  else if (e.key === 'k') moveTo(state.focus - 1);
+  const cur = find(state.sel);
+  const moveTo = (i) => { const r = list[Math.max(0, Math.min(list.length - 1, i))]; if (r) select(r.id); };
+  if (e.key === 'j') moveTo(state.at + 1);
+  else if (e.key === 'k') moveTo(state.at - 1);
   else if (e.key === 's' && cur) setStatus(cur.id, cur.status === 'saved' ? 'new' : 'saved');
   else if ((e.key === 'd' || e.key === 'x') && cur && cur.status === 'new') setStatus(cur.id, 'dismissed');
   else if (e.key === 'D' && cur && cur.status === 'new' && isPreorder(cur)) setStatus(cur.id, 'dismissed', true);
