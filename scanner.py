@@ -421,7 +421,7 @@ def scrape_pending(max_items=50):
         rows = conn.execute(
             """SELECT id, url, scrape_attempts FROM releases
                WHERE (scraped_at IS NULL AND scrape_attempts < 6)
-                  OR (scraped_at IS NOT NULL AND status IN ('new','saved')
+                  OR (scraped_at IS NOT NULL AND status='new'
                       AND release_date >= date('now') AND scraped_at < datetime('now', '-12 hours'))
                ORDER BY email_received DESC LIMIT ?""",
             (max_items,),
@@ -787,10 +787,10 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/releases/(\d+)", path)
         if m:
             # Body: {"status": ...} and/or {"skip_release": bool}. skip_release only applies to
-            # releases marked listened, so moving a release anywhere else clears it.
+            # dismissed releases, so moving a release anywhere else clears it.
             rid = int(m.group(1))
             status = body.get("status")
-            if status is not None and status not in ("new", "saved", "dismissed"):
+            if status is not None and status not in ("new", "dismissed"):
                 return self._json({"error": "bad status"}, 400)
             with _db_lock, db() as conn:
                 if status:

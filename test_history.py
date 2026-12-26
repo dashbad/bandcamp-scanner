@@ -48,7 +48,7 @@ class HistoryTest(unittest.TestCase):
         self.assertFalse(any(h["quiet"] for h in annotate(five)))   # an empty purchase list proves nothing
 
     def test_only_finished_screening_counts(self):
-        rs = [release() for _ in range(4)] + [release(status="saved"), release(status="new")]
+        rs = [release() for _ in range(4)] + [release(status="new"), release(status="new")]
         repeat = {**rs[0], "id": 9999}
         self.assertEqual(annotate(rs + [repeat], purchase())[0]["senders"][0]["screened"], 4)
 

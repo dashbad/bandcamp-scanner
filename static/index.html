@@ -124,9 +124,8 @@ kbd { font: inherit; color: var(--ink); }
       </select>
       <span title="How many things you have bought from the label or artist who sent the email">Bought from sender</span>
     </div>
-    <div id="openAllBox" hidden><button class="small" id="openAll">Open all</button></div>
     <div class="rows" id="rows"></div>
-    <p class="help"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>s</kbd> want · <kbd>d</kbd> listened · <kbd>D</kbd> listened, skip release day · <kbd>o</kbd> open · <kbd>z</kbd> undo</p>
+    <p class="help"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>d</kbd> dismiss · <kbd>D</kbd> dismiss, skip release day · <kbd>o</kbd> open · <kbd>z</kbd> undo</p>
   </section>
   <section class="pane release" id="release" aria-label="Release">
     <div id="emptyMsg"></div>
@@ -148,7 +147,6 @@ kbd { font: inherit; color: var(--ink); }
 const BASE = location.pathname.startsWith('/releases') ? '/releases' : '';  // shares a domain with RB Flow
 const TABS = [
   { id: 'new', label: 'To screen' },
-  { id: 'saved', label: 'Want list' },
   { id: 'dismissed', label: 'Listened' },
 ];
 const state = { releases: [], version: -1, tab: 'new', filters: new Set(), q: '', sort: 'likely', sel: null, at: 0, playing: null, status: {}, rank: new Map() };
@@ -237,7 +235,7 @@ function flagsHtml(r) {
   if (merch.length) out.push(`<span class="ink">Merch: ${esc(merch.map(p => p.type_name || p.title).filter((v, i, a) => a.indexOf(v) === i).join(', '))}</span>`);
   if (r.email_verb === 'announced') out.push('<span>Announced</span>');
   if (e) {
-    const what = { saved: 'you wanted it', dismissed: 'you marked it listened', new: 'still to screen' }[e.status] || '';
+    const what = { dismissed: 'you dismissed it', new: 'still to screen' }[e.status] || '';
     out.push(`<span title="An earlier email announced this release">Seen before, ${esc(new Date(e.received).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}${what ? `: ${what}` : ''}</span>`);
   }
   if (r.skip_release && r.status === 'dismissed') out.push(`<span title="The release-day email will be filed into this one instead of showing up to screen">Won't reappear on release</span>`);
@@ -276,14 +274,10 @@ function rowHtml(r) {
 function introHtml(r) {
   const title = r.title || '(loading…)', label = r.label || r.sender || '';
   let actions;
-  if (r.status === 'saved') actions = `
-      <button data-do="dismissed" title="Take it off the want list and file it under Listened">Remove from want list</button>`;
-  else if (r.status === 'new') actions = `
-      <button class="primary" data-do="saved">Want</button>
-      <button data-do="dismissed">Listened</button>
-      ${isPreorder(r) ? `<button data-do="dismissed-skip" title="Mark as listened and don't show it again when the release-day email arrives"><span>Listened<span class="long">, skip release day</span><span class="short"> + skip</span></span></button>` : ''}`;
+  if (r.status === 'new') actions = `
+      <button class="primary" data-do="dismissed" title="File it under Listened">Dismiss</button>
+      ${isPreorder(r) ? `<button data-do="dismissed-skip" title="Dismiss it, and don't show it again when the release-day email arrives"><span>Dismiss<span class="long">, skip release day</span><span class="short"> + skip</span></span></button>` : ''}`;
   else actions = `
-      <button class="primary" data-do="saved">Want</button>
       <button data-do="new">Back to screening</button>
       ${r.skip_release ? `<button data-do="unskip" title="Show it again when the release-day email arrives">Show on release day</button>`
         : isPreorder(r) ? `<button data-do="skip" title="Don't show it again when the release-day email arrives">Skip release day</button>` : ''}`;
@@ -357,8 +351,6 @@ function render() {
   state.sel = r?.id ?? null;
   const counts = Object.fromEntries(TABS.map(t => [t.id, state.releases.filter(x => x.status === t.id).length]));
   setHtml($('#tabs'), TABS.map(t => `<button class="tab" role="tab" aria-selected="${t.id === state.tab}" data-tab="${t.id}">${t.label} <span class="n">${counts[t.id].toLocaleString()}</span></button>`).join(''));
-  $('#openAllBox').hidden = state.tab !== 'saved' || !counts.saved;
-  $('#openAll').textContent = `Open all ${counts.saved} on Bandcamp`;
   document.title = counts.new ? `(${counts.new}) Releases` : 'Releases';
 
   let banner = '';
@@ -367,7 +359,7 @@ function render() {
   setHtml($('#banner'), banner);
 
   const filtered = state.q || state.filters.size;
-  const msg = filtered ? ['No matches', 'Nothing in this list fits the search and filters.'] : { new: ['All caught up', 'Nothing left to screen.'], saved: ['Nothing wanted', 'Press Want on a release to add it here.'], dismissed: ['Nothing yet', 'Releases you mark as listened end up here.'] }[state.tab];
+  const msg = filtered ? ['No matches', 'Nothing in this list fits the search and filters.'] : { new: ['All caught up', 'Nothing left to screen.'], dismissed: ['Nothing yet', 'Releases you dismiss end up here.'] }[state.tab];
   setHtml($('#emptyMsg'), r ? '' : `<div class="empty">${state.version < 0 ? 'Loading…' : `<b>${msg[0]}</b>${msg[1]}`}</div>`);
   setHtml($('#rows'), list.map(rowHtml).join('') || `<p class="sub" style="padding:14px var(--side)">${state.version < 0 ? '' : msg[0]}</p>`);
   $('#show').hidden = !r;
@@ -415,11 +407,11 @@ async function setStatus(id, status, skip = false) {
   const r = state.releases.find(x => x.id === id);
   if (!r) return;
   const prev = r.status, prevSkip = !!r.skip_release;
-  if (status === 'dismissed' && state.playing === id) stopPlaying();   // wanting one lets it play on
+  if (status === 'dismissed' && state.playing === id) stopPlaying();
   r.status = status;
   r.skip_release = status === 'dismissed' && skip ? 1 : 0;
   render();
-  const words = { saved: 'Added to want list', dismissed: r.skip_release ? 'Marked as listened, release day will be skipped' : 'Marked as listened', new: 'Moved back to screening' };
+  const words = { dismissed: r.skip_release ? 'Dismissed, release day will be skipped' : 'Dismissed', new: 'Moved back to screening' };
   const msg = status === prev && status === 'dismissed' ? (r.skip_release ? 'Release day will be skipped' : 'Will show again when released') : words[status];
   toast(`${msg}: ${r.title || ''}`, () => { if (prev === state.tab) state.sel = id; setStatus(id, prev, prevSkip); });
   try { await api(`/api/releases/${id}`, { status, skip_release: !!r.skip_release }); }
@@ -491,16 +483,6 @@ document.addEventListener('click', async (e) => {
   if (e.target.closest('#back')) return history.back();
 });
 $('#undo').addEventListener('click', () => { const u = lastUndo; lastUndo = null; $('#toast').classList.remove('show'); u && u(); });
-// Opens the pages from this browser. Browsers allow one pop-up per click by default, so after the
-// first run the user may need to allow pop-ups for this site once; we detect that and say so.
-$('#openAll').addEventListener('click', () => {
-  const urls = state.releases.filter(r => r.status === 'saved').sort((a, b) => a.email_received.localeCompare(b.email_received)).map(r => r.url);
-  if (urls.length > 15 && !confirm(`Open ${urls.length} tabs?`)) return;
-  let opened = 0;
-  for (const url of urls) { const w = window.open(url, '_blank'); if (w) { w.opener = null; opened++; } }
-  if (opened < urls.length) toast(`Your browser blocked ${urls.length - opened} of ${urls.length} tabs. Allow pop-ups for this site (icon at the right of the address bar), then click Open all again.`);
-  else toast(`Opened ${opened} release page${opened === 1 ? '' : 's'}`);
-});
 $('#checkNow').addEventListener('click', async () => { $('#syncText').textContent = 'Checking Gmail…'; await api('/api/check-now', {}); setTimeout(poll, 4000); });
 $('#search').addEventListener('input', (e) => { state.q = e.target.value; first(); render(); });
 $('#sort').value = state.sort;
@@ -512,7 +494,6 @@ document.addEventListener('keydown', (e) => {
   const moveTo = (i) => { const r = list[Math.max(0, Math.min(list.length - 1, i))]; if (r) select(r.id); };
   if (e.key === 'j') moveTo(state.at + 1);
   else if (e.key === 'k') moveTo(state.at - 1);
-  else if (e.key === 's' && cur) setStatus(cur.id, cur.status === 'saved' ? 'new' : 'saved');
   else if ((e.key === 'd' || e.key === 'x') && cur && cur.status === 'new') setStatus(cur.id, 'dismissed');
   else if (e.key === 'D' && cur && cur.status === 'new' && isPreorder(cur)) setStatus(cur.id, 'dismissed', true);
   else if (e.key === 'o' && cur) window.open(cur.url, '_blank', 'noopener');

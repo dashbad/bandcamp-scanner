@@ -25,7 +25,7 @@ Python standard library only: no dependencies.
   or merch like T-shirts, with prices, ship dates and sold-out status).
 - Emails for the same release within 48 hours are merged into one card. A later email (e.g. release
   day after a pre-order announcement) creates a new card marked "Seen before", unless you dismissed
-  the pre-order with **✓ Listened · skip release**. You can switch that on or off later from Listened.
+  the pre-order with **Dismiss, skip release day**. You can switch that on or off later from Listened.
 - Upcoming releases are re-checked every 12 hours in case the date or formats change.
 - New releases send a notification through Gotify (or a macOS notification when run on a Mac).
 
@@ -34,11 +34,7 @@ Python standard library only: no dependencies.
 | Tab        | Meaning                                                                                  |
 |------------|------------------------------------------------------------------------------------------|
 | To screen  | New releases you haven't dealt with                                                      |
-| Want list  | Saved releases. **Open all** opens every page in new tabs; **Remove** moves one to Listened |
-| Listened   | Dismissed                                                                                |
-
-**Open all** opens tabs from your browser, which blocks all but one pop-up per click until you allow
-pop-ups for the site (icon at the right of Chrome's address bar). The page tells you when that happens.
+| Listened   | Releases you've dismissed                                                                |
 
 ### Buying history
 
@@ -57,7 +53,7 @@ Bandcamp's own IDs, so a single track bought from an EP counts, then by title an
 
 Tests: `python3 -m unittest`
 
-Keyboard: `j`/`k` move, `s` save, `d` dismiss, `D` dismiss a pre-order and skip its release, `o` open page,
+Keyboard: `j`/`k` move, `d` dismiss, `D` dismiss a pre-order and skip its release, `o` open page,
 `z` undo.
 Filters: Vinyl, Merch, Out now, Pre-order (not released yet); sort by likely buys, email date or release date.
 
